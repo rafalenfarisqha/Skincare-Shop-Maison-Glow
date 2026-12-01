@@ -8,31 +8,31 @@ use Symfony\Component\HttpFoundation\Response;
 
 class CheckRole
 {
-    // ==========================================
-    // MEMERIKSA HAK AKSES BERDASARKAN ROLE
-    // ==========================================
+    // memeriksa hak akses berdasarkan role
     public function handle(
         Request $request,
         Closure $next,
         string $role
     ): Response {
 
-        // Mengambil role pengguna dari session
+        // mengambil id role dari session
         $idrole = (int) $request->session()->get('idrole');
 
-        // Admin memiliki idrole = 1
-        if ($role === 'admin' && $idrole !== 1) {
-            abort(403, 'Akses khusus Administrator.');
-        }
+        // daftar role yang diizinkan
+        $roles = [
+            'admin' => 1,
+            'kasir' => 2,
+            'manajer' => 5
+        ];
 
-        // Kasir memiliki idrole = 2
-        if ($role === 'kasir' && $idrole !== 2) {
-            abort(403, 'Akses khusus Kasir.');
-        }
-
-        // Menolak role yang tidak dikenali
-        if (!in_array($role, ['admin', 'kasir'], true)) {
+        // memeriksa apakah role dikenali
+        if (!array_key_exists($role, $roles)) {
             abort(403, 'Role tidak dikenali.');
+        }
+
+        // memeriksa hak akses pengguna
+        if ($idrole !== $roles[$role]) {
+            abort(403, 'Anda tidak memiliki hak akses ke halaman ini.');
         }
 
         return $next($request);

@@ -1,43 +1,98 @@
-@extends('layouts.admin')
+@extends('layouts.app')
 
 @section('title', 'Tambah Pengadaan | Maison Glow')
 
 @section('content')
 
-<div class="container-fluid py-3">
+<style>
+    .form-pengadaan .card {
+        border: none;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
 
-    {{-- ========================================== --}}
+    .form-pengadaan .card-header {
+        background: #fff;
+        padding: 18px 20px;
+        border-bottom: 1px solid #dee2e6;
+    }
+
+    .form-pengadaan .card-body {
+        padding: 24px;
+    }
+
+    .form-pengadaan .form-label {
+        font-weight: 600;
+    }
+
+    .form-pengadaan .table {
+        font-size: 14px;
+        vertical-align: middle;
+    }
+
+    .form-pengadaan .table thead th {
+        background: #f8f9fa;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .form-pengadaan .table td,
+    .form-pengadaan .table th {
+        padding: 12px;
+    }
+
+    .form-pengadaan .ringkasan {
+        width: 100%;
+    }
+
+    .form-pengadaan .ringkasan-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 20px;
+        padding: 10px 0;
+        font-size: 16px;
+    }
+
+    .form-pengadaan .ringkasan-item span:last-child {
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .form-pengadaan .ringkasan-total {
+        border-top: 1px solid #dee2e6;
+        margin-top: 5px;
+        padding-top: 15px;
+        font-size: 18px;
+        font-weight: 700;
+    }
+
+    .form-pengadaan .ringkasan-total span:last-child {
+        color: #0d6efd;
+        font-weight: 700;
+    }
+
+    .form-pengadaan .input-harga {
+        background-color: #f8f9fa;
+        font-weight: 600;
+    }
+
+    .form-pengadaan .section-title {
+        font-weight: 600;
+        font-size: 16px;
+    }
+</style>
+
+<div class="container-fluid form-pengadaan">
+
     {{-- JUDUL HALAMAN --}}
-    {{-- ========================================== --}}
     <div class="mb-4">
-        <h3 class="fw-bold mb-2">Tambah Pengadaan Barang</h3>
+        <h3 class="fw-bold mb-2">Tambah Pengadaan</h3>
         <p class="text-muted mb-0">
-            Form pencatatan pengadaan barang dari vendor Maison Glow
+            Tambahkan transaksi pengadaan barang Maison Glow
         </p>
     </div>
 
-    {{-- PESAN VALIDASI --}}
-    @if ($errors->any())
-        <div class="alert alert-danger">
-            <strong>Periksa kembali data berikut:</strong>
-            <ul class="mb-0 mt-2">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    {{-- PESAN ERROR --}}
-    @if (session('error'))
-        <div class="alert alert-danger">
-            {{ session('error') }}
-        </div>
-    @endif
-
-    {{-- ========================================== --}}
-    {{-- FORM PENGADAAN --}}
-    {{-- ========================================== --}}
     <form action="{{ route('admin.pengadaan.store') }}"
           method="POST"
           id="formPengadaan">
@@ -45,57 +100,63 @@
         @csrf
 
         {{-- INFORMASI PENGADAAN --}}
-        <div class="card border-0 shadow-sm mb-4">
+        <div class="card mb-4">
 
-            <div class="card-header bg-white py-3 px-4">
-                <h5 class="fw-bold mb-0">
+            <div class="card-header">
+                <h5 class="fw-semibold mb-0">
                     Informasi Pengadaan
                 </h5>
             </div>
 
-            <div class="card-body p-4">
+            <div class="card-body">
 
                 <div class="row g-3">
 
-                    {{-- VENDOR --}}
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">
+
+                        <label for="idvendor" class="form-label">
                             Vendor
                         </label>
 
                         <select name="idvendor"
-                                class="form-select"
+                                id="idvendor"
+                                class="form-select @error('idvendor') is-invalid @enderror"
                                 required>
 
-                            <option value="">
-                                -- Pilih Vendor --
-                            </option>
+                            <option value="">-- Pilih Vendor --</option>
 
                             @foreach ($vendor as $item)
                                 <option value="{{ $item->idvendor }}"
-                                    @selected(old('idvendor') == $item->idvendor)>
+                                    {{ old('idvendor') == $item->idvendor ? 'selected' : '' }}>
                                     {{ $item->nama_vendor }}
                                 </option>
                             @endforeach
 
                         </select>
+
+                        @error('idvendor')
+                            <div class="invalid-feedback">
+                                {{ $message }}
+                            </div>
+                        @enderror
+
                     </div>
 
-                    {{-- PETUGAS OTOMATIS DARI SESSION --}}
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">
+
+                        <label class="form-label">
                             Petugas Pengadaan
                         </label>
 
                         <input type="text"
-                               class="form-control bg-light"
+                               class="form-control"
                                value="{{ $username }}"
                                readonly>
 
-                        <small class="text-muted">
-                            Petugas otomatis sesuai akun Admin
-                            yang sedang login.
-                        </small>
+                        <div class="form-text">
+                            Petugas mengikuti akun Admin yang sedang login.
+                        </div>
+
                     </div>
 
                 </div>
@@ -103,154 +164,226 @@
             </div>
         </div>
 
-        {{-- ========================================== --}}
+
         {{-- DETAIL BARANG PENGADAAN --}}
-        {{-- ========================================== --}}
-        <div class="card border-0 shadow-sm mb-4">
+        <div class="card mb-4">
 
-            <div class="card-header bg-white py-3 px-4
-                        d-flex justify-content-between
-                        align-items-center flex-wrap gap-2">
+            <div class="card-header d-flex justify-content-between align-items-center gap-3 flex-wrap">
 
-                <h5 class="fw-bold mb-0">
+                <h5 class="fw-semibold mb-0">
                     Detail Barang Pengadaan
                 </h5>
 
                 <button type="button"
-                        class="btn btn-success btn-sm px-3"
-                        id="btnTambahBarang"
-                        {{ empty($barang) ? 'disabled' : '' }}>
-                    + Tambah Barang
+                        class="btn btn-primary btn-sm"
+                        id="tambahBarang">
+
+                    <i class="bi bi-plus-lg me-1"></i>
+                    Tambah Barang
+
                 </button>
 
             </div>
 
-            <div class="card-body p-4">
+            <div class="card-body">
 
-                <p class="text-muted mb-3">
-                    Pilih barang yang akan dipesan,
-                    masukkan jumlah dan harga beli
-                    sesuai penawaran dari vendor.
-                </p>
-
-                @if (empty($barang))
-                    <div class="alert alert-warning">
-                        Belum ada barang aktif yang dapat
-                        digunakan untuk pengadaan.
+                @error('detail_barang')
+                    <div class="alert alert-danger">
+                        {{ $message }}
                     </div>
-                @endif
+                @enderror
 
                 <div class="table-responsive">
 
-                    <table class="table table-bordered
-                                  align-middle detail-table">
+                    <table class="table table-bordered align-middle mb-0"
+                           id="tabelBarang">
 
-                        <thead class="table-light">
+                        <thead>
                             <tr>
-                                <th>Nama Barang</th>
-                                <th>Jumlah</th>
-                                <th>Harga Satuan</th>
-                                <th>Subtotal</th>
-                                <th class="text-center">Aksi</th>
+                                <th style="min-width: 230px;">
+                                    Nama Barang
+                                </th>
+
+                                <th style="min-width: 125px;">
+                                    Jumlah
+                                </th>
+
+                                <th style="min-width: 160px;">
+                                    Harga Satuan (Rp)
+                                </th>
+
+                                <th style="min-width: 160px;">
+                                    Subtotal (Rp)
+                                </th>
+
+                                <th class="text-center" style="width: 75px;">
+                                    Aksi
+                                </th>
                             </tr>
                         </thead>
 
-                        <tbody id="detailBarang"></tbody>
+                        <tbody id="detailBarang">
+
+                            @foreach (
+                                old('detail_barang', [
+                                    ['idbarang' => '', 'jumlah' => 1]
+                                ]) as $i => $detail
+                            )
+
+                                <tr class="baris-barang">
+
+                                    {{-- PILIH BARANG --}}
+                                    <td>
+
+                                        <select name="detail_barang[{{ $i }}][idbarang]"
+                                                class="form-select pilih-barang"
+                                                required>
+
+                                            <option value="">
+                                                -- Pilih Barang --
+                                            </option>
+
+                                            @foreach ($barang as $item)
+
+                                                <option
+                                                    value="{{ $item->idbarang }}"
+                                                    data-harga="{{ $item->harga_beli }}"
+                                                    {{ (string) ($detail['idbarang'] ?? '') === (string) $item->idbarang ? 'selected' : '' }}>
+
+                                                    {{ $item->nama_barang }}
+
+                                                </option>
+
+                                            @endforeach
+
+                                        </select>
+
+                                    </td>
+
+
+                                    {{-- JUMLAH --}}
+                                    <td>
+
+                                        <input type="number"
+                                               name="detail_barang[{{ $i }}][jumlah]"
+                                               class="form-control input-jumlah"
+                                               min="1"
+                                               step="1"
+                                               value="{{ $detail['jumlah'] ?? 1 }}"
+                                               required>
+
+                                    </td>
+
+
+                                    {{-- HARGA SATUAN OTOMATIS --}}
+                                    <td>
+
+                                        <input type="number"
+                                               class="form-control input-harga"
+                                               min="0"
+                                               step="1"
+                                               value=""
+                                               placeholder="Otomatis"
+                                               readonly>
+
+                                    </td>
+
+
+                                    {{-- SUBTOTAL --}}
+                                    <td>
+
+                                        <input type="text"
+                                               class="form-control subtotal-barang"
+                                               value="Rp 0"
+                                               readonly>
+
+                                    </td>
+
+
+                                    {{-- HAPUS --}}
+                                    <td class="text-center">
+
+                                        <button type="button"
+                                                class="btn btn-danger btn-sm hapus-barang"
+                                                title="Hapus barang">
+
+                                            <i class="bi bi-trash"></i>
+
+                                        </button>
+
+                                    </td>
+
+                                </tr>
+
+                            @endforeach
+
+                        </tbody>
 
                     </table>
 
                 </div>
 
-                <small class="text-muted">
-                    Harga satuan merupakan harga beli barang
-                    dari vendor. Satu jenis barang hanya boleh
-                    dipilih sekali dalam satu pengadaan.
-                </small>
-
-            </div>
-        </div>
-
-        {{-- ========================================== --}}
-        {{-- RINGKASAN PENGADAAN --}}
-        {{-- ========================================== --}}
-        <div class="card border-0 shadow-sm mb-4">
-
-            <div class="card-header bg-white py-3 px-4">
-                <h5 class="fw-bold mb-0">
-                    Ringkasan Pengadaan
-                </h5>
-            </div>
-
-            <div class="card-body p-4">
-
-                <div class="row">
-                    <div class="col-md-6">
-                        <p class="text-muted">
-                            Nilai pengadaan dihitung otomatis
-                            berdasarkan jumlah barang, harga beli,
-                            dan tarif PPN.
-                        </p>
-                    </div>
-
-                    <div class="col-md-6">
-
-                        {{-- SUBTOTAL --}}
-                        <div class="d-flex justify-content-between mb-3">
-                            <span>Subtotal Pengadaan</span>
-
-                            <strong id="subtotalPengadaan">
-                                Rp 0
-                            </strong>
-                        </div>
-
-                        {{-- PPN --}}
-                        <div class="d-flex justify-content-between mb-3">
-                            <span>
-                                PPN ({{ config('app.ppn_rate', 11) }}%)
-                            </span>
-
-                            <strong id="ppnTampil">
-                                Rp 0
-                            </strong>
-                        </div>
-
-                        <hr>
-
-                        {{-- TOTAL --}}
-                        <div class="d-flex justify-content-between
-                                    align-items-center">
-
-                            <strong>Total Pengadaan</strong>
-
-                            <h5 class="fw-bold text-primary mb-0"
-                                id="totalPengadaan">
-                                Rp 0
-                            </h5>
-
-                        </div>
-
-                    </div>
+                <div class="form-text mt-3">
+                    Harga satuan mengikuti harga beli pada master barang
+                    dan tidak dapat diubah melalui form pengadaan.
                 </div>
 
             </div>
         </div>
 
-        {{-- ========================================== --}}
+
+        {{-- RINGKASAN PENGADAAN --}}
+        <div class="card mb-4">
+
+            <div class="card-header">
+                <h5 class="fw-semibold mb-0">
+                    Ringkasan Pengadaan
+                </h5>
+            </div>
+
+            <div class="card-body">
+
+                <div class="ringkasan">
+
+                    <div class="ringkasan-item">
+                        <span>Subtotal</span>
+                        <span id="subtotalSemua">Rp 0</span>
+                    </div>
+
+                    <div class="ringkasan-item">
+                        <span>
+                            PPN ({{ config('maison.ppn_rate', 11) }}%)
+                        </span>
+                        <span id="ppnSemua">Rp 0</span>
+                    </div>
+
+                    <div class="ringkasan-item ringkasan-total">
+                        <span>Total Pengadaan</span>
+                        <span id="totalSemua">Rp 0</span>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+
         {{-- TOMBOL AKSI --}}
-        {{-- ========================================== --}}
-        <div class="d-flex justify-content-end gap-2 mb-4">
+        <div class="d-flex gap-2 flex-wrap">
+
+            <button type="submit" class="btn btn-primary">
+
+                <i class="bi bi-check-circle me-1"></i>
+                Simpan Pengadaan
+
+            </button>
 
             <a href="{{ route('admin.pengadaan.index') }}"
-               class="btn btn-secondary px-4">
-                Kembali
-            </a>
+               class="btn btn-secondary">
 
-            <button type="submit"
-                    class="btn btn-primary px-4"
-                    id="btnSimpan"
-                    disabled>
-                Simpan Pengadaan
-            </button>
+                Kembali
+
+            </a>
 
         </div>
 
@@ -258,325 +391,241 @@
 
 </div>
 
-<style>
-    .card {
-        border-radius: 12px;
-        overflow: hidden;
-    }
 
-    .card-header {
-        border-bottom: 1px solid #e9ecef;
-    }
-
-    .detail-table {
-        font-size: 14px;
-    }
-
-    .detail-table thead th {
-        background-color: #f3f5f7;
-        font-weight: 700;
-        padding: 14px 12px;
-        white-space: nowrap;
-        vertical-align: middle;
-    }
-
-    .detail-table tbody td {
-        padding: 12px 10px;
-        vertical-align: middle;
-    }
-
-    .detail-table .form-control,
-    .detail-table .form-select {
-        font-size: 14px;
-    }
-
-    .detail-table .pilih-barang {
-        min-width: 220px;
-    }
-
-    .detail-table .jumlah {
-        min-width: 90px;
-    }
-
-    .detail-table .harga,
-    .detail-table .subtotal {
-        min-width: 140px;
-    }
-</style>
-
+{{-- JAVASCRIPT --}}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
-    // Data barang aktif dari Controller
-    const daftarBarang = @json($barang);
+    const tbody = document.getElementById('detailBarang');
+    const tombolTambah = document.getElementById('tambahBarang');
 
-    // Mengembalikan input jika validasi gagal
-    const oldDetail = @json(old('detail_barang', []));
-
-    // Tarif PPN sama dengan yang digunakan Controller
-    const tarifPPN = Number(
-        @json(config('app.ppn_rate', 11))
+    const ppnRate = @json(
+        (float) config('maison.ppn_rate', 11)
     );
 
-    const detailBarang =
-        document.getElementById('detailBarang');
 
-    const btnTambahBarang =
-        document.getElementById('btnTambahBarang');
+    // Format rupiah
+    function rupiah(nilai) {
 
-    const btnSimpan =
-        document.getElementById('btnSimpan');
+        return 'Rp ' + Math.round(nilai)
+            .toLocaleString('id-ID');
 
-    const formPengadaan =
-        document.getElementById('formPengadaan');
-
-    let nomorBaris = 0;
-
-    // ==========================================
-    // FORMAT RUPIAH
-    // ==========================================
-    function formatRupiah(nilai) {
-        return 'Rp ' + Number(nilai).toLocaleString('id-ID');
     }
 
-    // ==========================================
-    // MEMBUAT PILIHAN BARANG
-    // ==========================================
-    function buatPilihanBarang(select) {
 
-        const pilihanAwal = document.createElement('option');
+    // Mengambil harga berdasarkan barang yang dipilih
+    function isiHarga(baris) {
 
-        pilihanAwal.value = '';
-        pilihanAwal.textContent = '-- Pilih Barang --';
+        const pilihBarang =
+            baris.querySelector('.pilih-barang');
 
-        select.appendChild(pilihanAwal);
+        const inputHarga =
+            baris.querySelector('.input-harga');
 
-        daftarBarang.forEach(function (barang) {
+        const opsi = pilihBarang.selectedOptions[0];
 
-            const option = document.createElement('option');
+        if (opsi && opsi.value !== '') {
 
-            option.value = barang.idbarang;
-            option.textContent = barang.nama;
+            inputHarga.value = opsi.dataset.harga || 0;
 
-            select.appendChild(option);
-        });
+        } else {
+
+            inputHarga.value = '';
+
+        }
+
     }
 
-    // ==========================================
-    // MENAMBAHKAN BARIS BARANG
-    // ==========================================
-    function tambahBarang(
-        idbarang = '',
-        jumlah = 1,
-        hargaSatuan = 0
-    ) {
 
-        const index = nomorBaris++;
-
-        const tr = document.createElement('tr');
-
-        tr.classList.add('baris-barang');
-
-        tr.innerHTML = `
-            <td>
-                <select
-                    name="detail_barang[${index}][idbarang]"
-                    class="form-select pilih-barang"
-                    required>
-                </select>
-            </td>
-
-            <td>
-                <input type="number"
-                       name="detail_barang[${index}][jumlah]"
-                       class="form-control jumlah"
-                       min="1"
-                       step="1"
-                       required>
-            </td>
-
-            <td>
-                <input type="number"
-                       name="detail_barang[${index}][harga_satuan]"
-                       class="form-control harga"
-                       min="0"
-                       step="1"
-                       required>
-            </td>
-
-            <td>
-                <input type="text"
-                       class="form-control subtotal bg-light"
-                       value="Rp 0"
-                       readonly>
-            </td>
-
-            <td class="text-center">
-                <button type="button"
-                        class="btn btn-danger btn-sm hapus-barang">
-                    Hapus
-                </button>
-            </td>
-        `;
-
-        const select = tr.querySelector('.pilih-barang');
-
-        buatPilihanBarang(select);
-
-        select.value = idbarang;
-        tr.querySelector('.jumlah').value = jumlah;
-        tr.querySelector('.harga').value = hargaSatuan;
-
-        detailBarang.appendChild(tr);
-
-        hitungTotal();
-
-        return tr;
-    }
-
-    // ==========================================
-    // MENGHITUNG RINGKASAN PENGADAAN
-    // ==========================================
+    // Menghitung subtotal dan total pengadaan
     function hitungTotal() {
 
-        let subtotalPengadaan = 0;
+        let subtotalSemua = 0;
 
-        let valid =
-            detailBarang.rows.length > 0 &&
-            daftarBarang.length > 0;
+        tbody.querySelectorAll('.baris-barang')
+            .forEach(function (baris) {
 
-        const barangDipilih = new Set();
+                const jumlah = Number(
+                    baris.querySelector('.input-jumlah').value
+                ) || 0;
 
-        detailBarang.querySelectorAll('tr').forEach(function (tr) {
+                const harga = Number(
+                    baris.querySelector('.input-harga').value
+                ) || 0;
 
-            const idbarang =
-                tr.querySelector('.pilih-barang').value;
+                const subtotal = jumlah * harga;
 
-            const jumlahInput =
-                tr.querySelector('.jumlah');
+                baris.querySelector('.subtotal-barang').value =
+                    rupiah(subtotal);
 
-            const hargaInput =
-                tr.querySelector('.harga');
+                subtotalSemua += subtotal;
 
-            const subtotalInput =
-                tr.querySelector('.subtotal');
-
-            const jumlah = Number(jumlahInput.value);
-            const harga = Number(hargaInput.value);
-
-            const barangAda = daftarBarang.some(function (barang) {
-                return String(barang.idbarang) === String(idbarang);
             });
 
-            const subtotal =
-                Number.isInteger(jumlah) &&
-                jumlah > 0 &&
-                Number.isInteger(harga) &&
-                harga >= 0
-                    ? jumlah * harga
-                    : 0;
-
-            subtotalInput.value = formatRupiah(subtotal);
-
-            if (
-                !barangAda ||
-                !Number.isInteger(jumlah) ||
-                jumlah < 1 ||
-                !Number.isInteger(harga) ||
-                harga < 0 ||
-                barangDipilih.has(String(idbarang))
-            ) {
-                valid = false;
-            }
-
-            if (idbarang) {
-                barangDipilih.add(String(idbarang));
-            }
-
-            subtotalPengadaan += subtotal;
-        });
-
-        // Menghitung PPN
         const ppn = Math.round(
-            subtotalPengadaan * tarifPPN / 100
+            subtotalSemua * ppnRate / 100
         );
 
-        // Menghitung total pengadaan
-        const total = subtotalPengadaan + ppn;
+        const total = subtotalSemua + ppn;
 
-        document.getElementById('subtotalPengadaan')
-            .textContent = formatRupiah(subtotalPengadaan);
+        document.getElementById('subtotalSemua').textContent =
+            rupiah(subtotalSemua);
 
-        document.getElementById('ppnTampil')
-            .textContent = formatRupiah(ppn);
+        document.getElementById('ppnSemua').textContent =
+            rupiah(ppn);
 
-        document.getElementById('totalPengadaan')
-            .textContent = formatRupiah(total);
+        document.getElementById('totalSemua').textContent =
+            rupiah(total);
 
-        btnSimpan.disabled = !valid;
     }
 
-    // ==========================================
-    // MENAMBAHKAN BARIS
-    // ==========================================
-    btnTambahBarang.addEventListener('click', function () {
-        tambahBarang();
-    });
 
-    // ==========================================
-    // PERUBAHAN BARANG, JUMLAH, ATAU HARGA
-    // ==========================================
-    detailBarang.addEventListener('input', hitungTotal);
+    // Menyusun ulang indeks input
+    function perbaruiIndeks() {
 
-    detailBarang.addEventListener('change', hitungTotal);
+        tbody.querySelectorAll('.baris-barang')
+            .forEach(function (baris, index) {
 
-    // ==========================================
-    // MENGHAPUS BARIS
-    // ==========================================
-    detailBarang.addEventListener('click', function (event) {
+                baris.querySelector('.pilih-barang').name =
+                    `detail_barang[${index}][idbarang]`;
 
-        if (event.target.classList.contains('hapus-barang')) {
+                baris.querySelector('.input-jumlah').name =
+                    `detail_barang[${index}][jumlah]`;
 
-            event.target.closest('tr').remove();
+            });
+
+    }
+
+
+    // Memperbarui harga ketika barang dipilih
+    tbody.addEventListener('change', function (event) {
+
+        if (
+            event.target.classList.contains('pilih-barang')
+        ) {
+
+            const baris = event.target.closest('.baris-barang');
+
+            isiHarga(baris);
 
             hitungTotal();
+
         }
+
     });
 
-    // ==========================================
-    // MENCEGAH SUBMIT TIDAK VALID
-    // ==========================================
-    formPengadaan.addEventListener('submit', function (event) {
+
+    // Menambah baris barang
+    tombolTambah.addEventListener('click', function () {
+
+        const barisPertama =
+            tbody.querySelector('.baris-barang');
+
+        const barisBaru = barisPertama.cloneNode(true);
+
+        barisBaru.querySelector('.pilih-barang').value = '';
+
+        barisBaru.querySelector('.input-jumlah').value = 1;
+
+        barisBaru.querySelector('.input-harga').value = '';
+
+        barisBaru.querySelector('.subtotal-barang').value = 'Rp 0';
+
+        tbody.appendChild(barisBaru);
+
+        perbaruiIndeks();
 
         hitungTotal();
 
-        if (btnSimpan.disabled) {
-            event.preventDefault();
+    });
+
+
+    // Menghapus baris barang
+    tbody.addEventListener('click', function (event) {
+
+        const tombolHapus =
+            event.target.closest('.hapus-barang');
+
+        if (!tombolHapus) {
             return;
         }
 
-        btnSimpan.disabled = true;
-        btnSimpan.textContent = 'Menyimpan...';
+        const jumlahBaris =
+            tbody.querySelectorAll('.baris-barang').length;
+
+        if (jumlahBaris <= 1) {
+
+            alert(
+                'Pengadaan minimal harus memiliki satu barang.'
+            );
+
+            return;
+
+        }
+
+        tombolHapus.closest('.baris-barang').remove();
+
+        perbaruiIndeks();
+
+        hitungTotal();
+
     });
 
-    // ==========================================
-    // MEMULIHKAN DATA SETELAH VALIDASI GAGAL
-    // ==========================================
-    if (Array.isArray(oldDetail) && oldDetail.length > 0) {
 
-        oldDetail.forEach(function (item) {
+    // Menghitung ulang ketika jumlah berubah
+    tbody.addEventListener('input', function (event) {
 
-            tambahBarang(
-                item.idbarang ?? '',
-                item.jumlah ?? 1,
-                item.harga_satuan ?? 0
-            );
+        if (
+            event.target.classList.contains('input-jumlah')
+        ) {
+
+            hitungTotal();
+
+        }
+
+    });
+
+
+    // Mencegah pemilihan barang duplikat
+    document.getElementById('formPengadaan')
+        .addEventListener('submit', function (event) {
+
+            const pilihan = Array.from(
+                tbody.querySelectorAll('.pilih-barang')
+            ).map(function (select) {
+
+                return select.value;
+
+            });
+
+            const terisi = pilihan.filter(Boolean);
+
+            if (
+                new Set(terisi).size !== terisi.length
+            ) {
+
+                event.preventDefault();
+
+                alert(
+                    'Barang yang sama tidak boleh dipilih lebih dari sekali.'
+                );
+
+            }
+
         });
 
-    } else if (daftarBarang.length > 0) {
 
-        tambahBarang();
-    }
+    // Mengisi harga barang yang sudah dipilih
+    // termasuk ketika halaman dibuka kembali
+    tbody.querySelectorAll('.baris-barang')
+        .forEach(function (baris) {
+
+            isiHarga(baris);
+
+        });
+
+
+    perbaruiIndeks();
 
     hitungTotal();
 

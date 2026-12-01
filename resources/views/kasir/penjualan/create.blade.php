@@ -1,224 +1,209 @@
-@extends('layouts.kasir')
+@extends('layouts.app')
+
+@section('title', 'Tambah Penjualan')
 
 @section('content')
 
 <div class="container-fluid py-3">
 
     {{-- JUDUL HALAMAN --}}
-    <div class="mb-4">
-        <h3 class="fw-bold mb-2">Tambah Penjualan Barang</h3>
-        <p class="text-muted mb-0">
-            Form pencatatan transaksi penjualan Maison Glow
-        </p>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold mb-2">Tambah Penjualan</h3>
+            <p class="text-muted mb-0">
+                Catat transaksi penjualan barang Maison Glow
+            </p>
+        </div>
+
+        <a href="{{ route('kasir.penjualan.index') }}"
+           class="btn btn-outline-secondary px-4">
+            Kembali
+        </a>
     </div>
 
-    {{-- VALIDASI --}}
-    @if ($errors->any())
-        <div class="alert alert-danger">
-            <strong>Periksa kembali data berikut:</strong>
-            <ul class="mb-0 mt-2">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    {{-- FORM PENJUALAN --}}
     <form action="{{ route('kasir.penjualan.store') }}"
-          method="POST"
-          id="formPenjualan">
-
+          method="POST" id="formPenjualan">
         @csrf
 
         {{-- INFORMASI PENJUALAN --}}
         <div class="card border-0 shadow-sm mb-4">
 
-            <div class="card-header bg-white py-3 px-4">
-                <h5 class="fw-bold mb-0">
-                    Informasi Penjualan
-                </h5>
+            <div class="card-header bg-white px-4 py-3">
+                <h5 class="fw-bold mb-0">Informasi Penjualan</h5>
             </div>
 
             <div class="card-body p-4">
+
                 <div class="row g-3">
 
-                    {{-- PETUGAS OTOMATIS DARI SESSION --}}
                     <div class="col-md-6">
                         <label class="form-label fw-semibold">
                             Petugas Kasir
                         </label>
 
                         <input type="text"
-                               class="form-control bg-light"
+                               class="form-control"
                                value="{{ $username }}"
                                readonly>
 
-                        <small class="text-muted">
-                            Petugas otomatis sesuai akun
-                            yang sedang login.
-                        </small>
+                        <div class="form-text">
+                            Petugas mengikuti akun yang sedang login.
+                        </div>
                     </div>
 
-                    {{-- MARGIN PENJUALAN --}}
-                    <div class="col-md-6">
+                    <div class="col-md-3">
                         <label class="form-label fw-semibold">
                             Margin Penjualan
                         </label>
 
                         <input type="text"
-                               class="form-control bg-light"
-                               value="{{ $margin ? number_format($margin->persen, 2, ',', '.') . '%' : 'Belum ada margin aktif' }}"
+                               class="form-control"
+                               value="{{ $margin ? number_format($margin->persen, 2, ',', '.') . '%' : 'Tidak tersedia' }}"
                                readonly>
+                    </div>
 
-                        <small class="text-muted">
-                            Margin otomatis diperhitungkan
-                            dalam harga jual barang.
-                        </small>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">
+                            PPN
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               value="{{ number_format($persen_ppn, 2, ',', '.') }}%"
+                               readonly>
                     </div>
 
                 </div>
+
+                @if (!$margin)
+                    <div class="alert alert-warning mt-3 mb-0">
+                        Penjualan belum dapat dilakukan karena sistem
+                        memerlukan tepat satu margin penjualan aktif.
+                    </div>
+                @endif
+
             </div>
         </div>
 
-        {{-- DETAIL BARANG PENJUALAN --}}
+        {{-- DAFTAR BARANG --}}
         <div class="card border-0 shadow-sm mb-4">
 
-            <div class="card-header bg-white py-3 px-4
-                        d-flex justify-content-between
-                        align-items-center flex-wrap gap-2">
+            <div class="card-header bg-white px-4 py-3
+                        d-flex justify-content-between align-items-center
+                        flex-wrap gap-2">
 
-                <h5 class="fw-bold mb-0">
-                    Detail Barang Penjualan
-                </h5>
+                <h5 class="fw-bold mb-0">Barang yang Dijual</h5>
 
                 <button type="button"
                         id="btnTambahBarang"
-                        class="btn btn-success btn-sm px-3"
-                        {{ empty($barang) || !$margin ? 'disabled' : '' }}>
-                    + Tambah Barang
+                        class="btn btn-primary btn-sm"
+                        {{ !$margin || count($barang) === 0 ? 'disabled' : '' }}>
+                    <i class="bi bi-plus-lg me-1"></i>
+                    Tambah Barang
                 </button>
+
             </div>
 
             <div class="card-body p-4">
 
-                <p class="text-muted mb-3">
-                    Pilih barang yang dijual dan masukkan
-                    jumlah pembelian. Harga jual dan stok
-                    akan ditampilkan secara otomatis.
-                </p>
-
-                @if (empty($barang) || !$margin)
-                    <div class="alert alert-warning">
-                        Belum ada barang dengan stok tersedia
-                        dan margin penjualan aktif.
-                    </div>
-                @endif
-
                 <div class="table-responsive">
-                    <table class="table table-bordered
-                                  align-middle detail-table">
+
+                    <table class="table table-bordered align-middle penjualan-table">
 
                         <thead class="table-light">
                             <tr>
-                                <th>Nama Barang</th>
-                                <th>Stok</th>
-                                <th>Jumlah</th>
-                                <th>Harga Jual</th>
-                                <th>Subtotal</th>
-                                <th class="text-center">Aksi</th>
+                                <th style="width: 50px;">No</th>
+                                <th style="min-width: 240px;">Nama Barang</th>
+                                <th style="min-width: 135px;">Harga Satuan</th>
+                                <th style="width: 100px;">Stok</th>
+                                <th style="min-width: 110px;">Jumlah</th>
+                                <th style="min-width: 150px;">Subtotal</th>
+                                <th style="width: 75px;" class="text-center">
+                                    Aksi
+                                </th>
                             </tr>
                         </thead>
 
-                        <tbody id="detailBarang"></tbody>
+                        <tbody id="daftarBarang"></tbody>
 
                     </table>
+
                 </div>
 
-                <small class="text-muted">
-                    Harga jual diambil dari harga beli vendor
-                    ditambah persentase margin aktif.
-                    Jumlah penjualan tidak boleh melebihi stok.
-                </small>
+                <p class="small text-muted mb-0">
+                    Harga jual dan stok diambil otomatis dari database.
+                    Pilih barang dan masukkan jumlah yang ingin dibeli.
+                </p>
+
+                @if (count($barang) === 0)
+                    <div class="alert alert-warning mt-3 mb-0">
+                        Tidak ada barang dengan stok tersedia.
+                    </div>
+                @endif
 
             </div>
+
         </div>
 
         {{-- RINGKASAN PENJUALAN --}}
         <div class="card border-0 shadow-sm mb-4">
 
-            <div class="card-header bg-white py-3 px-4">
-                <h5 class="fw-bold mb-0">
-                    Ringkasan Penjualan
-                </h5>
+            <div class="card-header bg-white px-4 py-3">
+                <h5 class="fw-bold mb-0">Ringkasan Penjualan</h5>
             </div>
 
             <div class="card-body p-4">
 
-                <div class="row">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="text-muted">Subtotal</span>
+                    <span class="fw-semibold" id="subtotalPenjualan">
+                        Rp 0
+                    </span>
+                </div>
 
-                    <div class="col-md-6">
-                        <p class="text-muted">
-                            Total pembayaran dihitung otomatis
-                            berdasarkan barang yang dipilih,
-                            jumlah pembelian, dan PPN.
-                        </p>
-                    </div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="text-muted">
+                        PPN ({{ number_format($persen_ppn, 2, ',', '.') }}%)
+                    </span>
 
-                    <div class="col-md-6">
+                    <span class="fw-semibold" id="totalPPN">
+                        Rp 0
+                    </span>
+                </div>
 
-                        <div class="d-flex justify-content-between mb-3">
-                            <span>Subtotal Penjualan</span>
-                            <strong id="subtotalPenjualan">
-                                Rp 0
-                            </strong>
-                        </div>
+                <hr class="my-3">
 
-                        <div class="d-flex justify-content-between mb-3">
-                            <span>PPN ({{ $persen_ppn }}%)</span>
-                            <strong id="nilaiPPN">
-                                Rp 0
-                            </strong>
-                        </div>
+                <div class="d-flex justify-content-between align-items-center gap-3">
+                    <span class="fw-bold">Total Penjualan</span>
 
-                        <hr>
-
-                        <div class="d-flex justify-content-between
-                                    align-items-center">
-
-                            <strong>Total Penjualan</strong>
-
-                            <h5 class="fw-bold text-primary mb-0"
-                                id="totalPenjualan">
-                                Rp 0
-                            </h5>
-
-                        </div>
-
-                    </div>
+                    <h4 class="text-primary fw-bold mb-0"
+                        id="totalPenjualan">
+                        Rp 0
+                    </h4>
                 </div>
 
             </div>
         </div>
 
         {{-- TOMBOL AKSI --}}
-        <div class="d-flex justify-content-end gap-2 mb-4">
+        <div class="d-flex justify-content-end gap-2">
 
             <a href="{{ route('kasir.penjualan.index') }}"
-               class="btn btn-secondary px-4">
-                Kembali
+               class="btn btn-outline-secondary px-4">
+                Batal
             </a>
 
             <button type="submit"
-                    class="btn btn-primary px-4"
                     id="btnSimpan"
-                    disabled>
+                    class="btn btn-primary px-4"
+                    {{ !$margin || count($barang) === 0 ? 'disabled' : '' }}>
                 Simpan Penjualan
             </button>
 
         </div>
 
     </form>
+
 </div>
 
 <style>
@@ -231,156 +216,85 @@
         border-bottom: 1px solid #e9ecef;
     }
 
-    .detail-table {
+    .penjualan-table {
         font-size: 14px;
     }
 
-    .detail-table thead th {
-        background-color: #f3f5f7;
-        font-weight: 700;
+    .penjualan-table thead th {
+        background: #f3f5f7;
         padding: 14px 12px;
-        vertical-align: middle;
+        font-weight: 700;
         white-space: nowrap;
     }
 
-    .detail-table tbody td {
-        padding: 12px 10px;
-        vertical-align: middle;
+    .penjualan-table tbody td {
+        padding: 12px;
     }
 
-    .detail-table .form-control,
-    .detail-table .form-select {
+    .penjualan-table .form-select,
+    .penjualan-table .form-control {
         font-size: 14px;
-    }
-
-    .detail-table .nama-barang {
-        min-width: 240px;
-    }
-
-    .detail-table .input-stok {
-        min-width: 70px;
-    }
-
-    .detail-table .input-jumlah {
-        min-width: 90px;
-    }
-
-    .detail-table .input-harga,
-    .detail-table .input-subtotal {
-        min-width: 125px;
     }
 </style>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
-    // Data barang dari View melalui Controller
-    const daftarBarang = @json($barang);
+    const barang = @json($barang);
+    const detailLama = @json(old('detail', []));
+    const persenPPN = @json((float) $persen_ppn);
+    const marginTersedia = @json((bool) $margin);
 
-    // Memulihkan input jika validasi gagal
-    const oldDetail = @json(old('detail', []));
-
-    // Persentase PPN dari konfigurasi Laravel
-    const persenPPN = Number(@json($persen_ppn));
-
-    // Status margin aktif
-    const marginAktif = @json($margin !== null);
-
-    const detailBarang =
-        document.getElementById('detailBarang');
-
-    const btnTambahBarang =
-        document.getElementById('btnTambahBarang');
-
-    const btnSimpan =
-        document.getElementById('btnSimpan');
-
-    const formPenjualan =
-        document.getElementById('formPenjualan');
+    const daftarBarang = document.getElementById('daftarBarang');
+    const btnTambah = document.getElementById('btnTambahBarang');
+    const btnSimpan = document.getElementById('btnSimpan');
+    const form = document.getElementById('formPenjualan');
 
     let nomorBaris = 0;
 
-    // ==========================================
-    // FORMAT RUPIAH
-    // ==========================================
-    function formatRupiah(nilai) {
-        return 'Rp ' + Number(nilai).toLocaleString('id-ID');
-    }
+    const rupiah = (angka) => {
+        return 'Rp ' + Math.round(angka).toLocaleString('id-ID');
+    };
 
-    // ==========================================
-    // MEMBUAT PILIHAN BARANG
-    // ==========================================
-    function buatPilihanBarang(select) {
-
-        const pilihanAwal = document.createElement('option');
-
-        pilihanAwal.value = '';
-        pilihanAwal.textContent = '-- Pilih Barang --';
-
-        select.appendChild(pilihanAwal);
-
-        daftarBarang.forEach(function (barang) {
-
-            const option = document.createElement('option');
-
-            option.value = barang.idbarang;
-            option.textContent = barang.nama_barang;
-
-            select.appendChild(option);
-        });
-    }
-
-    // ==========================================
-    // MENAMBAHKAN BARIS BARANG
-    // ==========================================
-    function tambahBarang(idbarang = '', jumlah = 1) {
+    function tambahBaris(idTerpilih = '', jumlahAwal = 1) {
 
         const index = nomorBaris++;
 
         const tr = document.createElement('tr');
 
         tr.innerHTML = `
+            <td class="nomor-baris"></td>
+
             <td>
-                <select
-                    name="detail[${index}][idbarang]"
-                    class="form-select nama-barang pilih-barang"
-                    required>
+                <select name="detail[${index}][idbarang]"
+                        class="form-select pilih-barang"
+                        required>
+                    <option value="">-- Pilih Barang --</option>
                 </select>
             </td>
 
-            <td>
-                <input type="number"
-                       class="form-control input-stok stok"
-                       value="0"
-                       readonly>
-            </td>
+            <td class="harga-satuan text-nowrap">Rp 0</td>
+
+            <td class="stok-barang">0</td>
 
             <td>
                 <input type="number"
                        name="detail[${index}][jumlah]"
-                       class="form-control input-jumlah jumlah"
+                       class="form-control input-jumlah"
                        min="1"
                        step="1"
+                       value="${Number(jumlahAwal) || 1}"
                        required>
             </td>
 
-            <td>
-                <input type="text"
-                       class="form-control input-harga harga"
-                       value="Rp 0"
-                       readonly>
-            </td>
-
-            <td>
-                <input type="text"
-                       class="form-control input-subtotal subtotal"
-                       value="Rp 0"
-                       readonly>
+            <td class="subtotal-barang fw-semibold text-nowrap">
+                Rp 0
             </td>
 
             <td class="text-center">
                 <button type="button"
                         class="btn btn-danger btn-sm hapus-barang">
+                    <i class="bi bi-trash"></i>
                     Hapus
                 </button>
             </td>
@@ -388,172 +302,147 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const select = tr.querySelector('.pilih-barang');
 
-        buatPilihanBarang(select);
+        barang.forEach(function (item) {
+            const option = document.createElement('option');
 
-        select.value = idbarang;
-        tr.querySelector('.jumlah').value = jumlah;
+            option.value = item.idbarang;
+            option.textContent = item.nama_barang;
+            option.selected = String(item.idbarang) === String(idTerpilih);
 
-        detailBarang.appendChild(tr);
-
-        hitungTotal();
-
-        return tr;
-    }
-
-    // ==========================================
-    // MENGHITUNG TOTAL PENJUALAN
-    // ==========================================
-    function hitungTotal() {
-
-        let subtotalPenjualan = 0;
-
-        let valid =
-            detailBarang.rows.length > 0 &&
-            marginAktif &&
-            daftarBarang.length > 0;
-
-        const barangDipilih = new Set();
-
-        detailBarang.querySelectorAll('tr').forEach(function (tr) {
-
-            const idbarang =
-                tr.querySelector('.pilih-barang').value;
-
-            const jumlahInput =
-                tr.querySelector('.jumlah');
-
-            const stokInput =
-                tr.querySelector('.stok');
-
-            const hargaInput =
-                tr.querySelector('.harga');
-
-            const subtotalInput =
-                tr.querySelector('.subtotal');
-
-            const barang = daftarBarang.find(function (item) {
-                return String(item.idbarang) === String(idbarang);
-            });
-
-            const jumlah = Number(jumlahInput.value);
-
-            const stok = barang ? Number(barang.stok) : 0;
-
-            const harga = barang ? Number(barang.harga_jual) : 0;
-
-            stokInput.value = stok;
-
-            hargaInput.value = formatRupiah(harga);
-
-            // Membatasi input jumlah berdasarkan stok
-            jumlahInput.max = stok;
-
-            const subtotal =
-                barang && Number.isInteger(jumlah) && jumlah > 0
-                    ? jumlah * harga
-                    : 0;
-
-            subtotalInput.value = formatRupiah(subtotal);
-
-            // Validasi barang, jumlah, stok, dan duplikasi
-            if (
-                !barang ||
-                !Number.isInteger(jumlah) ||
-                jumlah < 1 ||
-                jumlah > stok ||
-                barangDipilih.has(String(idbarang))
-            ) {
-                valid = false;
-            }
-
-            if (idbarang) {
-                barangDipilih.add(String(idbarang));
-            }
-
-            subtotalPenjualan += subtotal;
+            select.appendChild(option);
         });
 
-        // Menghitung PPN
-        const ppn = Math.round(
-            subtotalPenjualan * persenPPN / 100
-        );
-
-        // Menghitung total penjualan
-        const total = subtotalPenjualan + ppn;
-
-        document.getElementById('subtotalPenjualan')
-            .textContent = formatRupiah(subtotalPenjualan);
-
-        document.getElementById('nilaiPPN')
-            .textContent = formatRupiah(ppn);
-
-        document.getElementById('totalPenjualan')
-            .textContent = formatRupiah(total);
-
-        // Tidak lagi memeriksa dropdown petugas.
-        // Petugas otomatis berasal dari session login.
-        btnSimpan.disabled = !valid;
-    }
-
-    // ==========================================
-    // TOMBOL TAMBAH BARANG
-    // ==========================================
-    btnTambahBarang.addEventListener('click', function () {
-        tambahBarang();
-    });
-
-    // ==========================================
-    // PERUBAHAN BARANG DAN JUMLAH
-    // ==========================================
-    detailBarang.addEventListener('input', hitungTotal);
-
-    detailBarang.addEventListener('change', hitungTotal);
-
-    // ==========================================
-    // TOMBOL HAPUS BARANG
-    // ==========================================
-    detailBarang.addEventListener('click', function (event) {
-
-        if (event.target.classList.contains('hapus-barang')) {
-
-            event.target.closest('tr').remove();
-
-            hitungTotal();
-        }
-    });
-
-    // ==========================================
-    // MENCEGAH SUBMIT BERULANG
-    // ==========================================
-    formPenjualan.addEventListener('submit', function (event) {
+        daftarBarang.appendChild(tr);
 
         hitungTotal();
+    }
 
-        if (btnSimpan.disabled) {
+    function hitungTotal() {
+
+        let subtotalSemua = 0;
+
+        daftarBarang.querySelectorAll('tr').forEach(function (tr, index) {
+
+            tr.querySelector('.nomor-baris').textContent = index + 1;
+
+            const idbarang = tr.querySelector('.pilih-barang').value;
+            const inputJumlah = tr.querySelector('.input-jumlah');
+
+            const item = barang.find(
+                b => String(b.idbarang) === String(idbarang)
+            );
+
+            const harga = item ? Number(item.harga_jual) : 0;
+            const stok = item ? Number(item.stok) : 0;
+            const jumlah = Math.max(0, Number(inputJumlah.value) || 0);
+
+            inputJumlah.max = item ? stok : '';
+
+            tr.querySelector('.harga-satuan').textContent = rupiah(harga);
+            tr.querySelector('.stok-barang').textContent = stok;
+
+            const subtotal = harga * jumlah;
+
+            tr.querySelector('.subtotal-barang').textContent =
+                rupiah(subtotal);
+
+            subtotalSemua += subtotal;
+        });
+
+        const totalPPN = Math.round(subtotalSemua * persenPPN / 100);
+        const total = subtotalSemua + totalPPN;
+
+        document.getElementById('subtotalPenjualan').textContent =
+            rupiah(subtotalSemua);
+
+        document.getElementById('totalPPN').textContent =
+            rupiah(totalPPN);
+
+        document.getElementById('totalPenjualan').textContent =
+            rupiah(total);
+    }
+
+    btnTambah.addEventListener('click', function () {
+        tambahBaris();
+    });
+
+    daftarBarang.addEventListener('input', hitungTotal);
+    daftarBarang.addEventListener('change', hitungTotal);
+
+    daftarBarang.addEventListener('click', function (event) {
+
+        const tombol = event.target.closest('.hapus-barang');
+
+        if (!tombol) return;
+
+        tombol.closest('tr').remove();
+
+        hitungTotal();
+    });
+
+    form.addEventListener('submit', function (event) {
+
+        const baris = daftarBarang.querySelectorAll('tr');
+        const barangDipilih = new Set();
+
+        if (!marginTersedia || baris.length === 0) {
             event.preventDefault();
+            alert('Tambahkan barang sebelum menyimpan penjualan.');
             return;
+        }
+
+        for (const tr of baris) {
+
+            const idbarang = tr.querySelector('.pilih-barang').value;
+            const jumlah = Number(tr.querySelector('.input-jumlah').value);
+
+            const item = barang.find(
+                b => String(b.idbarang) === String(idbarang)
+            );
+
+            if (!item) {
+                event.preventDefault();
+                alert('Pilih barang terlebih dahulu.');
+                return;
+            }
+
+            if (barangDipilih.has(idbarang)) {
+                event.preventDefault();
+                alert('Barang yang sama tidak boleh dipilih dua kali.');
+                return;
+            }
+
+            barangDipilih.add(idbarang);
+
+            if (!Number.isInteger(jumlah) ||
+                jumlah < 1 ||
+                jumlah > Number(item.stok)) {
+
+                event.preventDefault();
+                alert(
+                    'Jumlah ' + item.nama_barang +
+                    ' harus antara 1 sampai ' + item.stok + '.'
+                );
+                return;
+            }
         }
 
         btnSimpan.disabled = true;
         btnSimpan.textContent = 'Menyimpan...';
     });
 
-    // ==========================================
-    // MEMULIHKAN INPUT SETELAH VALIDASI
-    // ==========================================
-    if (Array.isArray(oldDetail) && oldDetail.length > 0) {
+    if (Array.isArray(detailLama) && detailLama.length > 0) {
 
-        oldDetail.forEach(function (item) {
-            tambahBarang(item.idbarang, item.jumlah);
+        detailLama.forEach(function (item) {
+            tambahBaris(item.idbarang, item.jumlah);
         });
 
-    } else if (daftarBarang.length > 0 && marginAktif) {
+    } else if (barang.length > 0 && marginTersedia) {
 
-        tambahBarang();
+        tambahBaris();
     }
 
     hitungTotal();
-
 });
 </script>
 

@@ -1,52 +1,67 @@
-@extends('layouts.admin')
+@extends('layouts.app')
 
 @section('title', 'Edit Pengadaan | Maison Glow')
 
 @section('content')
 
-<div class="container-fluid py-3">
+<style>
+    .edit-pengadaan .card {
+        border: none;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
 
-    {{-- ========================================== --}}
-    {{-- JUDUL HALAMAN --}}
-    {{-- ========================================== --}}
+    .edit-pengadaan .card-header {
+        background: #ffffff;
+        padding: 18px 20px;
+        border-bottom: 1px solid #dee2e6;
+    }
+
+    .edit-pengadaan .card-body {
+        padding: 24px;
+    }
+
+    .edit-pengadaan .form-label {
+        font-weight: 600;
+    }
+
+    .edit-pengadaan .ringkasan-item {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 10px 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .edit-pengadaan .ringkasan-item:last-child {
+        border-bottom: none;
+    }
+
+    .edit-pengadaan .ringkasan-total {
+        font-weight: 700;
+        font-size: 17px;
+        color: #212529;
+    }
+</style>
+
+<div class="container-fluid edit-pengadaan">
+
     <div class="mb-4">
-        <h3 class="fw-bold mb-2">Edit Pengadaan Barang</h3>
+        <h3 class="fw-bold mb-2">Edit Pengadaan</h3>
         <p class="text-muted mb-0">
-            Perbarui informasi transaksi pengadaan barang Maison Glow.
+            Perbarui informasi transaksi pengadaan barang Maison Glow
         </p>
     </div>
 
-    {{-- PESAN VALIDASI --}}
-    @if ($errors->any())
-        <div class="alert alert-danger">
-            <strong>Periksa kembali data berikut:</strong>
-            <ul class="mb-0 mt-2">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+    <div class="card mb-4">
 
-    {{-- PESAN ERROR --}}
-    @if (session('error'))
-        <div class="alert alert-danger">
-            {{ session('error') }}
-        </div>
-    @endif
-
-    {{-- ========================================== --}}
-    {{-- INFORMASI PENGADAAN --}}
-    {{-- ========================================== --}}
-    <div class="card border-0 shadow-sm mb-4">
-
-        <div class="card-header bg-white py-3 px-4">
-            <h5 class="fw-bold mb-0">
-                Informasi Pengadaan
+        <div class="card-header">
+            <h5 class="fw-semibold mb-0">
+                Form Edit Pengadaan
             </h5>
         </div>
 
-        <div class="card-body p-4">
+        <div class="card-body">
 
             <form action="{{ route('admin.pengadaan.update', $pengadaan->idpengadaan) }}"
                   method="POST">
@@ -56,108 +71,104 @@
 
                 <div class="row g-3">
 
-                    {{-- NOMOR PENGADAAN --}}
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">
-                            Nomor Pengadaan
+                        <label class="form-label">
+                            ID Pengadaan
                         </label>
 
                         <input type="text"
-                               class="form-control bg-light"
-                               value="#{{ $pengadaan->idpengadaan }}"
+                               class="form-control"
+                               value="{{ $pengadaan->idpengadaan }}"
                                readonly>
-
-                        <small class="text-muted">
-                            Nomor transaksi tidak dapat diubah.
-                        </small>
                     </div>
 
-                    {{-- STATUS PENGADAAN --}}
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">
-                            Status Pengadaan
+                        <label class="form-label">
+                            Petugas Pengadaan
                         </label>
 
-                        <select name="status"
-                                class="form-select"
-                                required>
-
-                            <option value="1"
-                                @selected(old('status', $pengadaan->status) == '1')>
-                                Aktif
-                            </option>
-
-                            <option value="0"
-                                @selected(old('status', $pengadaan->status) == '0')>
-                                Tidak Aktif
-                            </option>
-
-                        </select>
+                        <input type="text"
+                               class="form-control"
+                               value="{{ $username }}"
+                               readonly>
                     </div>
 
-                    {{-- VENDOR --}}
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">
+                        <label for="idvendor" class="form-label">
                             Vendor
                         </label>
 
                         <select name="idvendor"
-                                class="form-select"
+                                id="idvendor"
+                                class="form-select @error('idvendor') is-invalid @enderror"
                                 required>
 
-                            <option value="">
-                                -- Pilih Vendor --
-                            </option>
+                            <option value="">-- Pilih Vendor --</option>
 
-                            @foreach ($vendor as $v)
-                                <option value="{{ $v->idvendor }}"
-                                    @selected(old('idvendor', $pengadaan->idvendor) == $v->idvendor)>
-
-                                    {{ $v->nama_vendor }}
-
+                            @foreach ($vendor as $item)
+                                <option value="{{ $item->idvendor }}"
+                                    {{ old('idvendor', $pengadaan->idvendor) == $item->idvendor ? 'selected' : '' }}>
+                                    {{ $item->nama_vendor }}
+                                    {{ (int) $item->status === 0 ? '(Tidak Aktif)' : '' }}
                                 </option>
                             @endforeach
 
                         </select>
 
-                        <small class="text-muted">
-                            Pilih vendor yang sesuai dengan pengadaan.
-                        </small>
+                        @error('idvendor')
+                            <div class="invalid-feedback">
+                                {{ $message }}
+                            </div>
+                        @enderror
+
+                        <div class="form-text">
+                            Vendor yang tidak aktif hanya dapat dipertahankan
+                            jika sebelumnya sudah digunakan.
+                        </div>
                     </div>
 
-                    {{-- PETUGAS OTOMATIS DARI SESSION --}}
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">
-                            Petugas Admin
+                        <label for="status" class="form-label">
+                            Status Pengadaan
                         </label>
 
-                        <input type="text"
-                               class="form-control bg-light"
-                               value="{{ $username }}"
-                               readonly>
+                        <select name="status"
+                                id="status"
+                                class="form-select @error('status') is-invalid @enderror"
+                                required>
 
-                        <small class="text-muted">
-                            Otomatis sesuai akun Admin
-                            yang sedang login.
-                        </small>
+                            <option value="1"
+                                {{ old('status', $pengadaan->status) == '1' ? 'selected' : '' }}>
+                                Aktif
+                            </option>
+
+                            <option value="0"
+                                {{ old('status', $pengadaan->status) == '0' ? 'selected' : '' }}>
+                                Tidak Aktif
+                            </option>
+
+                        </select>
+
+                        @error('status')
+                            <div class="invalid-feedback">
+                                {{ $message }}
+                            </div>
+                        @enderror
                     </div>
 
                 </div>
 
-                <hr class="my-4">
+                <div class="d-flex gap-2 mt-4 flex-wrap">
 
-                {{-- TOMBOL AKSI --}}
-                <div class="d-flex justify-content-end gap-2">
-
-                    <a href="{{ route('admin.pengadaan.index') }}"
-                       class="btn btn-secondary px-4">
-                        Kembali
-                    </a>
-
-                    <button type="submit"
-                            class="btn btn-primary px-4">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle me-1"></i>
                         Simpan Perubahan
                     </button>
+
+                    <a href="{{ route('admin.pengadaan.index') }}"
+                       class="btn btn-secondary">
+                        Kembali
+                    </a>
 
                 </div>
 
@@ -166,92 +177,46 @@
         </div>
     </div>
 
-    {{-- ========================================== --}}
-    {{-- RINGKASAN NILAI PENGADAAN --}}
-    {{-- ========================================== --}}
-    <div class="card border-0 shadow-sm mb-4">
+    <div class="card">
 
-        <div class="card-header bg-white py-3 px-4">
-            <h5 class="fw-bold mb-0">
+        <div class="card-header">
+            <h5 class="fw-semibold mb-0">
                 Ringkasan Nilai Pengadaan
             </h5>
         </div>
 
-        <div class="card-body p-4">
+        <div class="card-body">
 
-            <p class="text-muted mb-4">
-                Ringkasan nilai berdasarkan detail barang
-                yang tercatat pada transaksi pengadaan.
-            </p>
+            <div class="ringkasan-item">
+                <span>Subtotal Pengadaan</span>
+                <span>
+                    Rp {{ number_format($ringkasan->subtotal_nilai, 0, ',', '.') }}
+                </span>
+            </div>
 
-            <div class="row justify-content-end">
+            <div class="ringkasan-item">
+                <span>PPN</span>
+                <span>
+                    Rp {{ number_format($ringkasan->ppn, 0, ',', '.') }}
+                </span>
+            </div>
 
-                <div class="col-md-6">
+            <div class="ringkasan-item ringkasan-total">
+                <span>Total Pengadaan</span>
+                <span>
+                    Rp {{ number_format($ringkasan->total_nilai, 0, ',', '.') }}
+                </span>
+            </div>
 
-                    {{-- SUBTOTAL --}}
-                    <div class="d-flex justify-content-between mb-3">
-                        <span>Subtotal Pengadaan</span>
-
-                        <strong>
-                            Rp {{ number_format($ringkasan->subtotal_nilai, 0, ',', '.') }}
-                        </strong>
-                    </div>
-
-                    {{-- PPN --}}
-                    <div class="d-flex justify-content-between mb-3">
-                        <span>PPN</span>
-
-                        <strong>
-                            Rp {{ number_format($ringkasan->ppn, 0, ',', '.') }}
-                        </strong>
-                    </div>
-
-                    <hr>
-
-                    {{-- TOTAL PENGADAAN --}}
-                    <div class="d-flex justify-content-between align-items-center">
-
-                        <strong>Total Pengadaan</strong>
-
-                        <h5 class="fw-bold text-primary mb-0">
-                            Rp {{ number_format($ringkasan->total_nilai, 0, ',', '.') }}
-                        </h5>
-
-                    </div>
-
-                </div>
-
+            <div class="alert alert-light border mt-3 mb-0">
+                <i class="bi bi-info-circle me-1"></i>
+                Halaman ini digunakan untuk mengubah vendor dan status pengadaan.
+                Detail barang serta nilai transaksi tidak diubah melalui form ini.
             </div>
 
         </div>
     </div>
 
 </div>
-
-<style>
-    .card {
-        border-radius: 12px;
-        overflow: hidden;
-    }
-
-    .card-header {
-        border-bottom: 1px solid #e9ecef;
-    }
-
-    .form-control,
-    .form-select {
-        padding: 10px 12px;
-        border-radius: 8px;
-    }
-
-    .form-control[readonly] {
-        background-color: #f8f9fa;
-        cursor: default;
-    }
-
-    .btn {
-        border-radius: 8px;
-    }
-</style>
 
 @endsection

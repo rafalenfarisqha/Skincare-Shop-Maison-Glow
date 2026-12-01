@@ -1,4 +1,4 @@
-@extends('layouts.kasir')
+@extends('layouts.app')
 
 @section('title', 'Dashboard Kasir | Maison Glow')
 
@@ -6,164 +6,84 @@
 
 <div class="container-fluid py-3">
 
-    {{-- ========================================== --}}
     {{-- JUDUL DASHBOARD --}}
-    {{-- ========================================== --}}
-    <div class="d-flex justify-content-between
-                align-items-center flex-wrap gap-3 mb-4">
-
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>
-            <h3 class="fw-bold mb-2">
-                Dashboard Kasir
-            </h3>
-
-            <p class="text-muted mb-0">
-                Selamat datang,
-                <strong>{{ $username }}</strong>!
-                Berikut ringkasan transaksi penjualan Anda.
+            <h3 class="fw-bold mb-2">Dashboard Kasir</h3>
+            <p class="text-muted mb-0 dashboard-description">
+                Ringkasan transaksi penjualan Maison Glow
             </p>
         </div>
 
-        <span class="text-muted">
+        <span class="text-muted dashboard-date">
             {{ now()->translatedFormat('d F Y') }}
         </span>
-
     </div>
 
-    {{-- ========================================== --}}
-    {{-- KARTU RINGKASAN PENJUALAN --}}
-    {{-- ========================================== --}}
+    {{-- RINGKASAN PENJUALAN --}}
     <div class="row g-3 mb-4">
 
-        {{-- TOTAL TRANSAKSI --}}
         <div class="col-md-6 col-xl-4">
             <div class="card border-0 shadow-sm h-100 kasir-card">
                 <div class="card-body p-4">
+                    <p class="text-muted kasir-stat-label">
+                        Total Transaksi Saya
+                    </p>
 
-                    <div class="d-flex justify-content-between
-                                align-items-center">
-
-                        <div>
-                            <p class="text-muted mb-2">
-                                Total Transaksi Saya
-                            </p>
-
-                            <h3 class="fw-bold mb-0">
-                                {{ number_format($ringkasan->jumlah_transaksi, 0, ',', '.') }}
-                            </h3>
-                        </div>
-
-                        <div class="summary-icon bg-blue-soft">
-                            🧾
-                        </div>
-
-                    </div>
+                    <h3 class="fw-bold kasir-stat-value mb-0">
+                        {{ number_format($totalPenjualan, 0, ',', '.') }}
+                    </h3>
                 </div>
             </div>
         </div>
 
-        {{-- TOTAL PENJUALAN --}}
         <div class="col-md-6 col-xl-4">
             <div class="card border-0 shadow-sm h-100 kasir-card">
                 <div class="card-body p-4">
+                    <p class="text-muted kasir-stat-label">
+                        Transaksi Hari Ini
+                    </p>
 
-                    <div class="d-flex justify-content-between
-                                align-items-center">
-
-                        <div>
-                            <p class="text-muted mb-2">
-                                Total Nilai Penjualan Saya
-                            </p>
-
-                            <h3 class="fw-bold text-primary mb-0">
-                                Rp {{ number_format($ringkasan->total_penjualan, 0, ',', '.') }}
-                            </h3>
-                        </div>
-
-                        <div class="summary-icon bg-green-soft">
-                            💰
-                        </div>
-
-                    </div>
+                    <h3 class="fw-bold kasir-stat-value mb-0">
+                        {{ number_format($penjualanHariIni->total_transaksi, 0, ',', '.') }}
+                    </h3>
                 </div>
             </div>
         </div>
 
-        {{-- TRANSAKSI HARI INI --}}
         <div class="col-md-6 col-xl-4">
             <div class="card border-0 shadow-sm h-100 kasir-card">
                 <div class="card-body p-4">
+                    <p class="text-muted kasir-stat-label">
+                        Omzet Hari Ini
+                    </p>
 
-                    <div class="d-flex justify-content-between
-                                align-items-center">
-
-                        <div>
-                            <p class="text-muted mb-2">
-                                Transaksi Hari Ini
-                            </p>
-
-                            <h3 class="fw-bold mb-0">
-                                {{ number_format($hariIni->jumlah_transaksi, 0, ',', '.') }}
-                            </h3>
-                        </div>
-
-                        <div class="summary-icon bg-purple-soft">
-                            📅
-                        </div>
-
-                    </div>
-
+                    <h3 class="fw-bold kasir-stat-value text-primary mb-0">
+                        Rp {{ number_format($penjualanHariIni->total_omzet, 0, ',', '.') }}
+                    </h3>
                 </div>
             </div>
         </div>
 
     </div>
 
-    {{-- ========================================== --}}
-    {{-- PENJUALAN HARI INI --}}
-    {{-- ========================================== --}}
-    <div class="card border-0 shadow-sm kasir-card mb-4">
+    {{-- TOMBOL TAMBAH PENJUALAN --}}
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <h5 class="fw-bold mb-0">
+            Transaksi Penjualan
+        </h5>
 
-        <div class="card-body p-4">
-
-            <div class="row align-items-center g-3">
-
-                <div class="col-md-8">
-                    <p class="text-muted mb-2">
-                        Total Nilai Penjualan Hari Ini
-                    </p>
-
-                    <h2 class="fw-bold text-primary mb-2">
-                        Rp {{ number_format($hariIni->total_penjualan, 0, ',', '.') }}
-                    </h2>
-
-                    <p class="text-muted small mb-0">
-                        Akumulasi nilai transaksi yang Anda
-                        catat pada hari ini.
-                    </p>
-                </div>
-
-                <div class="col-md-4 text-md-end">
-                    <a href="{{ route('kasir.penjualan.create') }}"
-                       class="btn btn-primary px-4 py-2">
-
-                        + Tambah Penjualan
-                    </a>
-                </div>
-
-            </div>
-
-        </div>
+        <a href="{{ route('kasir.penjualan.create') }}"
+           class="btn btn-primary px-4">
+            <i class="bi bi-plus-lg me-1"></i>
+            Tambah Penjualan
+        </a>
     </div>
 
-    {{-- ========================================== --}}
     {{-- RIWAYAT PENJUALAN TERBARU --}}
-    {{-- ========================================== --}}
     <div class="card border-0 shadow-sm kasir-card mb-4">
 
-        <div class="card-header bg-white px-4 py-3
-                    d-flex justify-content-between
-                    align-items-center flex-wrap gap-2">
+        <div class="card-header bg-white px-4 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
 
             <h5 class="fw-bold mb-0">
                 Penjualan Terbaru Saya
@@ -171,7 +91,6 @@
 
             <a href="{{ route('kasir.penjualan.index') }}"
                class="btn btn-outline-primary btn-sm px-3">
-
                 Lihat Semua
             </a>
 
@@ -181,8 +100,7 @@
 
             <div class="table-responsive">
 
-                <table class="table table-bordered
-                              table-hover align-middle kasir-table">
+                <table class="table table-bordered table-hover align-middle kasir-table">
 
                     <thead class="table-light">
                         <tr>
@@ -190,16 +108,14 @@
                             <th>ID Penjualan</th>
                             <th>Tanggal</th>
                             <th>Petugas Kasir</th>
-                            <th>Subtotal</th>
-                            <th>PPN</th>
                             <th>Total Penjualan</th>
+                            <th class="text-center">Aksi</th>
                         </tr>
                     </thead>
 
                     <tbody>
                         @forelse ($penjualanTerbaru as $item)
                             <tr>
-
                                 <td>
                                     {{ $loop->iteration }}
                                 </td>
@@ -216,28 +132,24 @@
                                     {{ $item->nama_petugas }}
                                 </td>
 
-                                <td class="text-nowrap">
-                                    Rp {{ number_format($item->subtotal_nilai, 0, ',', '.') }}
-                                </td>
-
-                                <td class="text-nowrap">
-                                    Rp {{ number_format($item->ppn, 0, ',', '.') }}
-                                </td>
-
                                 <td class="fw-bold text-nowrap">
                                     Rp {{ number_format($item->total_nilai, 0, ',', '.') }}
                                 </td>
 
+                                <td class="text-center">
+                                    <a href="{{ route('kasir.penjualan.show', $item->idpenjualan) }}"
+                                       class="btn btn-primary btn-sm px-3">
+                                        Detail
+                                    </a>
+                                </td>
                             </tr>
 
                         @empty
                             <tr>
-                                <td colspan="7"
+                                <td colspan="6"
                                     class="text-center text-muted py-5">
-
                                     Belum ada transaksi penjualan
                                     yang tercatat atas nama Anda.
-
                                 </td>
                             </tr>
                         @endforelse
@@ -247,7 +159,7 @@
 
             </div>
 
-            <p class="small text-muted mt-3 mb-0">
+            <p class="text-muted mt-3 mb-0 dashboard-note">
                 Menampilkan maksimal 5 transaksi terbaru
                 berdasarkan akun Kasir yang sedang login.
             </p>
@@ -255,112 +167,60 @@
         </div>
     </div>
 
-    {{-- ========================================== --}}
-    {{-- AKSES CEPAT --}}
-    {{-- ========================================== --}}
-    <div class="row g-3 mb-4">
-
-        <div class="col-md-6">
-            <div class="card border-0 shadow-sm kasir-card h-100">
-
-                <div class="card-body p-4">
-
-                    <h5 class="fw-bold mb-3">
-                        🛒 Transaksi Penjualan
-                    </h5>
-
-                    <p class="text-muted">
-                        Tambahkan transaksi baru untuk
-                        mencatat pembelian produk skincare
-                        oleh pelanggan.
-                    </p>
-
-                    <a href="{{ route('kasir.penjualan.create') }}"
-                       class="btn btn-primary px-4">
-
-                        Tambah Penjualan
-                    </a>
-
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="card border-0 shadow-sm kasir-card h-100">
-
-                <div class="card-body p-4">
-
-                    <h5 class="fw-bold mb-3">
-                        📋 Riwayat Penjualan
-                    </h5>
-
-                    <p class="text-muted">
-                        Lihat daftar transaksi penjualan
-                        yang telah dicatat dalam sistem
-                        Maison Glow.
-                    </p>
-
-                    <a href="{{ route('kasir.penjualan.index') }}"
-                       class="btn btn-outline-primary px-4">
-
-                        Lihat Riwayat
-                    </a>
-
-                </div>
-            </div>
-        </div>
-
-    </div>
-
 </div>
 
 <style>
     .kasir-card {
-        border-radius: 12px;
+        border-radius: 10px;
         overflow: hidden;
+        border: 1px solid #e9ecef !important;
     }
 
     .kasir-card .card-header {
         border-bottom: 1px solid #e9ecef;
     }
 
-    .summary-icon {
-        width: 50px;
-        height: 50px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 24px;
-        flex-shrink: 0;
+    .dashboard-description,
+    .dashboard-date {
+        font-size: 16px;
     }
 
-    .bg-blue-soft {
-        background-color: #eaf2ff;
+    .kasir-stat-label {
+        font-size: 16px;
+        margin-bottom: 16px;
     }
 
-    .bg-green-soft {
-        background-color: #eaf7f0;
-    }
-
-    .bg-purple-soft {
-        background-color: #f3efff;
+    .kasir-stat-value {
+        font-size: 30px;
+        color: #212529;
+        overflow-wrap: anywhere;
     }
 
     .kasir-table {
-        font-size: 14px;
+        font-size: 15px;
     }
 
     .kasir-table thead th {
         background-color: #f3f5f7;
         padding: 14px 12px;
+        font-size: 15px;
         font-weight: 700;
         white-space: nowrap;
     }
 
     .kasir-table tbody td {
-        padding: 13px 12px;
+        padding: 14px 12px;
         vertical-align: middle;
+    }
+
+    .dashboard-note {
+        font-size: 14px;
+    }
+
+    @media (max-width: 768px) {
+        .kasir-stat-value {
+            font-size: 27px;
+        }
     }
 </style>
 

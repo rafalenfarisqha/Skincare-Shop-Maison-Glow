@@ -1,4 +1,6 @@
-@extends('layouts.admin')
+@extends('layouts.app')
+
+@section('title', 'Dashboard Admin | Maison Glow')
 
 @section('content')
 
@@ -8,85 +10,68 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>
             <h3 class="fw-bold mb-2">Dashboard Admin</h3>
-            <p class="text-muted mb-0">
+            <p class="text-muted mb-0 dashboard-description">
                 Ringkasan aktivitas dan operasional Maison Glow
             </p>
         </div>
 
-        <span class="text-muted">
+        <span class="text-muted dashboard-date">
             {{ now()->translatedFormat('d F Y') }}
         </span>
     </div>
 
-    {{-- KARTU RINGKASAN --}}
+    {{-- RINGKASAN DASHBOARD --}}
     @php
         $cards = [
             [
                 'judul' => 'Total Barang',
-                'nilai' => number_format($totalBarang, 0, ',', '.'),
-                'warna' => '#0d6efd',
-                'ikon' => '📦'
+                'nilai' => number_format($totalBarang, 0, ',', '.')
             ],
             [
                 'judul' => 'Total Vendor',
-                'nilai' => number_format($totalVendor, 0, ',', '.'),
-                'warna' => '#198754',
-                'ikon' => '🏢'
+                'nilai' => number_format($totalVendor, 0, ',', '.')
             ],
             [
                 'judul' => 'Total Pengadaan',
-                'nilai' => number_format($totalPengadaan, 0, ',', '.'),
-                'warna' => '#6f42c1',
-                'ikon' => '🛒'
+                'nilai' => number_format($totalPengadaan, 0, ',', '.')
             ],
             [
                 'judul' => 'Total Penerimaan',
-                'nilai' => number_format($totalPenerimaan, 0, ',', '.'),
-                'warna' => '#0d6efd',
-                'ikon' => '📥'
+                'nilai' => number_format($totalPenerimaan, 0, ',', '.')
             ],
             [
-                'judul' => 'Total Transaksi Penjualan',
-                'nilai' => number_format($ringkasanPenjualan->total_transaksi, 0, ',', '.'),
-                'warna' => '#198754',
-                'ikon' => '🧾'
+                'judul' => 'Transaksi Penjualan',
+                'nilai' => number_format($ringkasanPenjualan->total_transaksi, 0, ',', '.')
             ],
             [
                 'judul' => 'Total Retur',
-                'nilai' => number_format($totalRetur, 0, ',', '.'),
-                'warna' => '#dc3545',
-                'ikon' => '↩️'
+                'nilai' => number_format($totalRetur, 0, ',', '.')
             ]
         ];
     @endphp
 
     <div class="row g-3 mb-4">
+
         @foreach ($cards as $card)
             <div class="col-md-6 col-xl-4">
                 <div class="card border-0 shadow-sm h-100 dashboard-card">
+
                     <div class="card-body p-4">
 
-                        <div class="d-flex justify-content-between align-items-start">
-                            <div>
-                                <p class="text-muted mb-2">
-                                    {{ $card['judul'] }}
-                                </p>
+                        <p class="text-muted dashboard-stat-label">
+                            {{ $card['judul'] }}
+                        </p>
 
-                                <h3 class="fw-bold mb-0">
-                                    {{ $card['nilai'] }}
-                                </h3>
-                            </div>
-
-                            <div class="dashboard-icon"
-                                 style="background: {{ $card['warna'] }}15;">
-                                {{ $card['ikon'] }}
-                            </div>
-                        </div>
+                        <h3 class="fw-bold dashboard-stat-value mb-0">
+                            {{ $card['nilai'] }}
+                        </h3>
 
                     </div>
+
                 </div>
             </div>
         @endforeach
+
     </div>
 
     {{-- RINGKASAN PENJUALAN DAN STOK --}}
@@ -94,67 +79,65 @@
 
         <div class="col-md-6">
             <div class="card border-0 shadow-sm dashboard-card h-100">
+
                 <div class="card-body p-4">
 
-                    <p class="text-muted mb-2">
+                    <p class="text-muted dashboard-stat-label">
                         Total Nilai Penjualan
                     </p>
 
-                    <h2 class="fw-bold text-primary mb-2">
+                    <h3 class="fw-bold dashboard-stat-value text-primary mb-0">
                         Rp {{ number_format($ringkasanPenjualan->total_penjualan, 0, ',', '.') }}
-                    </h2>
-
-                    <p class="text-muted small mb-0">
-                        Akumulasi nilai transaksi penjualan yang tercatat
-                    </p>
+                    </h3>
 
                 </div>
+
             </div>
         </div>
 
         <div class="col-md-6">
             <div class="card border-0 shadow-sm dashboard-card h-100">
+
                 <div class="card-body p-4">
 
-                    <p class="text-muted mb-2">
+                    <p class="text-muted dashboard-stat-label">
                         Barang dengan Stok Rendah
                     </p>
 
-                    <h2 class="fw-bold text-danger mb-2">
+                    <h3 class="fw-bold dashboard-stat-value text-danger mb-0">
                         {{ number_format($stokRendah, 0, ',', '.') }}
-                        <span class="fs-6 text-muted fw-normal">
-                            barang
-                        </span>
-                    </h2>
-
-                    <p class="text-muted small mb-0">
-                        Barang dengan saldo stok 5 unit atau kurang
-                    </p>
+                        <span class="dashboard-unit">barang</span>
+                    </h3>
 
                 </div>
+
             </div>
         </div>
 
     </div>
 
-    {{-- TABEL PENJUALAN TERBARU --}}
+    {{-- PENJUALAN TERBARU --}}
     <div class="card border-0 shadow-sm dashboard-card mb-4">
 
-        <div class="card-header bg-white px-4 py-3 d-flex justify-content-between align-items-center">
-            <h5 class="fw-bold mb-0">
+        <div class="card-header bg-white px-4 py-3
+                    d-flex justify-content-between align-items-center flex-wrap gap-2">
+
+            <h5 class="fw-bold mb-0 dashboard-section-title">
                 Penjualan Terbaru
             </h5>
 
             <a href="{{ route('admin.penjualan.index') }}"
-               class="btn btn-outline-primary btn-sm">
+               class="btn btn-outline-primary btn-sm px-3">
                 Lihat Semua
             </a>
+
         </div>
 
         <div class="card-body p-4">
 
             <div class="table-responsive">
-                <table class="table table-bordered table-hover align-middle">
+
+                <table class="table table-bordered table-hover align-middle dashboard-table">
 
                     <thead class="table-light">
                         <tr>
@@ -176,7 +159,7 @@
                                     #{{ $item->idpenjualan }}
                                 </td>
 
-                                <td>
+                                <td class="text-nowrap">
                                     {{ \Carbon\Carbon::parse($item->created_at)->format('d/m/Y H:i') }}
                                 </td>
 
@@ -184,13 +167,13 @@
                                     {{ $item->nama_petugas }}
                                 </td>
 
-                                <td class="fw-semibold">
+                                <td class="fw-bold text-nowrap">
                                     Rp {{ number_format($item->total_nilai, 0, ',', '.') }}
                                 </td>
 
                                 <td class="text-center">
                                     <a href="{{ route('admin.penjualan.show', $item->idpenjualan) }}"
-                                       class="btn btn-primary btn-sm">
+                                       class="btn btn-primary btn-sm px-3">
                                         Detail
                                     </a>
                                 </td>
@@ -206,29 +189,34 @@
                     </tbody>
 
                 </table>
+
             </div>
 
         </div>
     </div>
 
-    {{-- TABEL INFORMASI STOK --}}
+    {{-- INFORMASI STOK BARANG --}}
     <div class="card border-0 shadow-sm dashboard-card mb-4">
 
-        <div class="card-header bg-white px-4 py-3 d-flex justify-content-between align-items-center">
-            <h5 class="fw-bold mb-0">
+        <div class="card-header bg-white px-4 py-3
+                    d-flex justify-content-between align-items-center flex-wrap gap-2">
+
+            <h5 class="fw-bold mb-0 dashboard-section-title">
                 Informasi Stok Barang
             </h5>
 
             <a href="{{ route('admin.kartu-stok.index') }}"
-               class="btn btn-outline-primary btn-sm">
+               class="btn btn-outline-primary btn-sm px-3">
                 Lihat Kartu Stok
             </a>
+
         </div>
 
         <div class="card-body p-4">
 
             <div class="table-responsive">
-                <table class="table table-bordered table-hover align-middle">
+
+                <table class="table table-bordered table-hover align-middle dashboard-table">
 
                     <thead class="table-light">
                         <tr>
@@ -249,7 +237,7 @@
                                 </td>
 
                                 <td class="text-center">
-                                    {{ $item->stok }}
+                                    {{ number_format($item->stok, 0, ',', '.') }}
                                 </td>
 
                                 <td class="text-center">
@@ -279,9 +267,10 @@
                     </tbody>
 
                 </table>
+
             </div>
 
-            <p class="small text-muted mt-3 mb-0">
+            <p class="text-muted mt-3 mb-0 dashboard-note">
                 Menampilkan maksimal 5 barang dengan stok paling sedikit.
             </p>
 
@@ -292,43 +281,72 @@
 
 <style>
     .dashboard-card {
-        border-radius: 12px;
+        border-radius: 10px;
         overflow: hidden;
+        border: 1px solid #e9ecef !important;
     }
 
-    .dashboard-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 24px;
-    }
-
-    .card-header {
+    .dashboard-card .card-header {
         border-bottom: 1px solid #e9ecef;
     }
 
-    .table {
+    .dashboard-description,
+    .dashboard-date {
+        font-size: 16px;
+    }
+
+    .dashboard-stat-label {
+        font-size: 16px;
+        margin-bottom: 16px;
+    }
+
+    .dashboard-stat-value {
+        font-size: 30px;
+        color: #212529;
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-unit {
+        font-size: 16px;
+        font-weight: 400;
+        color: #6c757d;
+    }
+
+    .dashboard-section-title {
+        font-size: 20px;
+    }
+
+    .dashboard-table {
+        font-size: 15px;
+    }
+
+    .dashboard-table thead th {
+        background-color: #f3f5f7;
+        padding: 14px 12px;
+        font-size: 15px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .dashboard-table tbody td {
+        padding: 14px 12px;
+        vertical-align: middle;
+    }
+
+    .dashboard-table .badge {
+        font-size: 13px;
+        padding: 6px 10px;
+        font-weight: 600;
+    }
+
+    .dashboard-note {
         font-size: 14px;
     }
 
-    .table thead th {
-        background-color: #f3f5f7;
-        padding: 14px 12px;
-        white-space: nowrap;
-        font-weight: 700;
-    }
-
-    .table tbody td {
-        padding: 13px 12px;
-    }
-
-    .table .badge {
-        padding: 7px 11px;
-        font-size: 12px;
-        font-weight: 500;
+    @media (max-width: 768px) {
+        .dashboard-stat-value {
+            font-size: 27px;
+        }
     }
 </style>
 

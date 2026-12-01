@@ -1,10 +1,12 @@
-@extends('layouts.admin')
+@extends('layouts.app')
+
+@section('title', 'Detail Penjualan')
 
 @section('content')
 
 <div class="container-fluid py-3">
 
-    {{-- JUDUL --}}
+    {{-- JUDUL HALAMAN --}}
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>
             <h3 class="fw-bold mb-2">
@@ -80,7 +82,8 @@
         <div class="card-body p-4">
 
             <div class="table-responsive">
-                <table class="table table-bordered align-middle">
+
+                <table class="table table-bordered align-middle penjualan-table">
 
                     <thead class="table-light">
                         <tr>
@@ -101,7 +104,7 @@
                                     {{ $item->nama_barang }}
                                 </td>
 
-                                <td>
+                                <td class="text-nowrap">
                                     Rp {{ number_format($item->harga_satuan, 0, ',', '.') }}
                                 </td>
 
@@ -109,7 +112,7 @@
                                     {{ $item->jumlah }}
                                 </td>
 
-                                <td class="fw-semibold">
+                                <td class="fw-semibold text-nowrap">
                                     Rp {{ number_format($item->subtotal, 0, ',', '.') }}
                                 </td>
                             </tr>
@@ -124,12 +127,13 @@
                     </tbody>
 
                 </table>
+
             </div>
 
         </div>
     </div>
 
-    {{-- RINGKASAN PEMBAYARAN --}}
+    {{-- RINGKASAN PENJUALAN --}}
     <div class="card border-0 shadow-sm">
 
         <div class="card-header bg-white px-4 py-3">
@@ -140,34 +144,36 @@
 
         <div class="card-body p-4">
 
-            <div class="row justify-content-end">
-                <div class="col-md-5">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="text-muted">
+                    Subtotal
+                </span>
 
-                    <div class="d-flex justify-content-between mb-3">
-                        <span>Subtotal</span>
-                        <strong>
-                            Rp {{ number_format($penjualan->subtotal_nilai, 0, ',', '.') }}
-                        </strong>
-                    </div>
+                <span class="fw-semibold">
+                    Rp {{ number_format($penjualan->subtotal_nilai, 0, ',', '.') }}
+                </span>
+            </div>
 
-                    <div class="d-flex justify-content-between mb-3">
-                        <span>PPN</span>
-                        <strong>
-                            Rp {{ number_format($penjualan->ppn, 0, ',', '.') }}
-                        </strong>
-                    </div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="text-muted">
+                    PPN
+                </span>
 
-                    <hr>
+                <span class="fw-semibold">
+                    Rp {{ number_format($penjualan->ppn, 0, ',', '.') }}
+                </span>
+            </div>
 
-                    <div class="d-flex justify-content-between align-items-center">
-                        <strong>Total Penjualan</strong>
+            <hr class="my-3">
 
-                        <h4 class="text-primary fw-bold mb-0">
-                            Rp {{ number_format($penjualan->total_nilai, 0, ',', '.') }}
-                        </h4>
-                    </div>
+            <div class="d-flex justify-content-between align-items-center gap-3">
+                <span class="fw-bold">
+                    Total Penjualan
+                </span>
 
-                </div>
+                <h4 class="fw-bold text-primary mb-0 text-nowrap">
+                    Rp {{ number_format($penjualan->total_nilai, 0, ',', '.') }}
+                </h4>
             </div>
 
         </div>
@@ -185,13 +191,18 @@
         border-bottom: 1px solid #e9ecef;
     }
 
-    .table thead th {
+    .penjualan-table {
+        font-size: 14px;
+    }
+
+    .penjualan-table thead th {
         background-color: #f3f5f7;
         padding: 14px 12px;
+        font-weight: 700;
         white-space: nowrap;
     }
 
-    .table tbody td {
+    .penjualan-table tbody td {
         padding: 13px 12px;
     }
 </style>

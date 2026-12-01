@@ -12,9 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
 
-    // ==========================================
     // MENDAFTARKAN MIDDLEWARE MAISON GLOW
-    // ==========================================
     ->withMiddleware(function (Middleware $middleware): void {
 
         $middleware->alias([
@@ -22,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // Memeriksa apakah pengguna sudah login
             'login.session' => \App\Http\Middleware\CheckLogin::class,
 
-            // Memeriksa hak akses Admin atau Kasir
+            // Memeriksa hak akses berdasarkan role pengguna
             'role.session' => \App\Http\Middleware\CheckRole::class,
 
         ]);

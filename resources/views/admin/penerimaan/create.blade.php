@@ -1,66 +1,113 @@
-@extends('layouts.admin')
+@extends('layouts.app')
 
 @section('title', 'Tambah Penerimaan | Maison Glow')
 
 @section('content')
 
-<div class="container-fluid py-3">
+<style>
+    .form-penerimaan .card {
+        border: none;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
 
-    {{-- JUDUL HALAMAN --}}
+    .form-penerimaan .card-header {
+        background: #fff;
+        padding: 18px 20px;
+        border-bottom: 1px solid #dee2e6;
+    }
+
+    .form-penerimaan .card-body {
+        padding: 24px;
+    }
+
+    .form-penerimaan .form-label {
+        font-weight: 600;
+    }
+
+    .form-penerimaan .table {
+        font-size: 14px;
+        vertical-align: middle;
+    }
+
+    .form-penerimaan .table thead th {
+        background: #f8f9fa;
+        color: #212529;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .form-penerimaan .table th,
+    .form-penerimaan .table td {
+        padding: 12px;
+    }
+
+    .form-penerimaan .ringkasan {
+        width: 100%;
+        max-width: 100%;
+        margin-left: 0;
+    }
+
+    .form-penerimaan .ringkasan-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 20px;
+        padding: 12px 0;
+        font-size: 15px;
+    }
+
+    .form-penerimaan .ringkasan-item span:last-child {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .form-penerimaan .ringkasan-total {
+        border-top: 1px solid #dee2e6;
+        padding-top: 15px;
+        margin-top: 6px;
+        font-size: 17px;
+        font-weight: 700;
+    }
+</style>
+
+<div class="container-fluid form-penerimaan">
+
     <div class="mb-4">
-        <h3 class="fw-bold mb-2">Tambah Penerimaan Barang</h3>
+        <h3 class="fw-bold mb-2">Tambah Penerimaan</h3>
         <p class="text-muted mb-0">
-            Catat barang yang diterima berdasarkan transaksi pengadaan Maison Glow.
+            Catat barang yang diterima berdasarkan transaksi pengadaan
         </p>
     </div>
 
-    {{-- PESAN VALIDASI --}}
-    @if ($errors->any())
-        <div class="alert alert-danger">
-            <strong>Periksa kembali data berikut:</strong>
-            <ul class="mb-0 mt-2">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    {{-- PESAN ERROR --}}
-    @if (session('error'))
-        <div class="alert alert-danger">
-            {{ session('error') }}
-        </div>
-    @endif
-
-    {{-- FORM PENERIMAAN --}}
     <form action="{{ route('admin.penerimaan.store') }}"
           method="POST"
           id="formPenerimaan">
 
         @csrf
 
-        {{-- INFORMASI PENERIMAAN --}}
-        <div class="card border-0 shadow-sm mb-4">
+        <!-- Informasi Penerimaan -->
+        <div class="card mb-4">
 
-            <div class="card-header bg-white px-4 py-3">
-                <h5 class="fw-bold mb-0">
+            <div class="card-header">
+                <h5 class="fw-semibold mb-0">
                     Informasi Penerimaan
                 </h5>
             </div>
 
-            <div class="card-body p-4">
+            <div class="card-body">
+
                 <div class="row g-3">
 
-                    {{-- PENGADAAN --}}
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">
+
+                        <label for="idpengadaan" class="form-label">
                             Pengadaan
                         </label>
 
                         <select name="idpengadaan"
                                 id="idpengadaan"
-                                class="form-select"
+                                class="form-select @error('idpengadaan') is-invalid @enderror"
                                 required>
 
                             <option value="">
@@ -69,125 +116,176 @@
 
                             @foreach ($pengadaan as $item)
                                 <option value="{{ $item->idpengadaan }}"
-                                    @selected(old('idpengadaan') == $item->idpengadaan)>
-
+                                    {{ old('idpengadaan') == $item->idpengadaan ? 'selected' : '' }}>
                                     Pengadaan #{{ $item->idpengadaan }}
                                     - {{ $item->nama_vendor }}
-
                                 </option>
                             @endforeach
 
                         </select>
 
-                        <small class="text-muted">
-                            Pilih transaksi pengadaan yang masih aktif.
-                        </small>
+                        @error('idpengadaan')
+                            <div class="invalid-feedback">
+                                {{ $message }}
+                            </div>
+                        @enderror
+
+                        <div class="form-text">
+                            Hanya pengadaan aktif yang masih memiliki sisa barang.
+                        </div>
+
                     </div>
 
-                    {{-- PETUGAS DARI SESSION LOGIN --}}
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">
-                            Petugas Penerima
+
+                        <label class="form-label">
+                            Petugas Penerimaan
                         </label>
 
                         <input type="text"
-                               class="form-control bg-light"
+                               class="form-control"
                                value="{{ $username }}"
                                readonly>
 
-                        <small class="text-muted">
-                            Petugas otomatis sesuai akun Admin
-                            yang sedang login.
-                        </small>
+                        <div class="form-text">
+                            Petugas mengikuti akun Admin yang sedang login.
+                        </div>
+
                     </div>
 
                 </div>
+
             </div>
+
         </div>
 
-        {{-- DETAIL BARANG DITERIMA --}}
-        <div class="card border-0 shadow-sm mb-4">
+        <!-- Detail Barang Penerimaan -->
+        <div class="card mb-4">
 
-            <div class="card-header bg-white px-4 py-3">
-                <h5 class="fw-bold mb-0">
-                    Detail Barang Diterima
+            <div class="card-header">
+                <h5 class="fw-semibold mb-0">
+                    Detail Barang Penerimaan
                 </h5>
             </div>
 
-            <div class="card-body p-4">
+            <div class="card-body">
 
-                <p class="text-muted mb-3">
-                    Barang ditampilkan otomatis berdasarkan pengadaan
-                    yang dipilih. Centang barang yang diterima,
-                    kemudian sesuaikan jumlah aktual penerimaannya.
-                </p>
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Pilih barang yang benar-benar diterima,
+                    kemudian isi jumlah penerimaannya.
+                    Jumlah tidak boleh melebihi sisa pesanan.
+                </div>
 
-                <div id="pesanDetail"
-                     class="alert alert-light border">
-                    Pilih pengadaan terlebih dahulu untuk
-                    menampilkan detail barang.
+                <div id="pesanDetail" class="text-muted mb-3">
+                    Pilih pengadaan terlebih dahulu untuk menampilkan barang.
                 </div>
 
                 <div class="table-responsive">
 
-                    <table class="table table-bordered align-middle penerimaan-table">
+                    <table class="table table-bordered align-middle mb-0">
 
-                        <thead class="table-light">
+                        <thead>
                             <tr>
-                                <th class="text-center">Terima</th>
-                                <th>Nama Barang</th>
-                                <th>Jumlah Dipesan</th>
-                                <th>Jumlah Diterima</th>
-                                <th>Harga Satuan</th>
-                                <th>Subtotal</th>
+                                <th class="text-center" style="width: 65px;">
+                                    Pilih
+                                </th>
+                                <th style="min-width: 210px;">
+                                    Nama Barang
+                                </th>
+                                <th class="text-center">
+                                    Dipesan
+                                </th>
+                                <th class="text-center">
+                                    Sudah Diterima
+                                </th>
+                                <th class="text-center">
+                                    Sisa
+                                </th>
+                                <th style="min-width: 150px;">
+                                    Harga Satuan
+                                </th>
+                                <th style="min-width: 140px;">
+                                    Jumlah Terima
+                                </th>
+                                <th style="min-width: 160px;">
+                                    Subtotal
+                                </th>
                             </tr>
                         </thead>
 
-                        <tbody id="detailBarang"></tbody>
+                        <tbody id="tabelDetail">
+                            <tr>
+                                <td colspan="8"
+                                    class="text-center text-muted py-4">
+                                    Belum ada pengadaan yang dipilih.
+                                </td>
+                            </tr>
+                        </tbody>
 
                     </table>
 
                 </div>
 
-                <small class="text-muted">
-                    Harga satuan mengikuti harga pembelian yang
-                    tercatat pada pengadaan. Jumlah diterima
-                    tidak boleh melebihi jumlah yang dipesan
-                    dalam satu baris penerimaan.
-                </small>
-
-                <div class="row justify-content-end mt-4">
-                    <div class="col-md-5">
-
-                        <div class="d-flex justify-content-between align-items-center">
-                            <strong>Total Penerimaan</strong>
-
-                            <h5 class="fw-bold text-primary mb-0"
-                                id="totalPenerimaan">
-                                Rp 0
-                            </h5>
-                        </div>
-
+                @error('detail')
+                    <div class="text-danger small mt-2">
+                        {{ $message }}
                     </div>
+                @enderror
+
+                @error('detail.*')
+                    <div class="text-danger small mt-2">
+                        {{ $message }}
+                    </div>
+                @enderror
+
+            </div>
+
+        </div>
+
+        <!-- Ringkasan Penerimaan -->
+        <div class="card mb-4">
+
+            <div class="card-header">
+                <h5 class="fw-semibold mb-0">
+                    Ringkasan Penerimaan
+                </h5>
+            </div>
+
+            <div class="card-body">
+
+                <div class="ringkasan">
+
+                    <div class="ringkasan-item">
+                        <span>Total Barang Diterima</span>
+                        <span id="totalBarang">0</span>
+                    </div>
+
+                    <div class="ringkasan-item ringkasan-total">
+                        <span>Total Nilai Penerimaan</span>
+                        <span id="totalNilai">Rp 0</span>
+                    </div>
+
                 </div>
 
             </div>
+
         </div>
 
-        {{-- TOMBOL AKSI --}}
-        <div class="d-flex justify-content-end gap-2 mb-4">
-
-            <a href="{{ route('admin.penerimaan.index') }}"
-               class="btn btn-secondary px-4">
-                Kembali
-            </a>
+        <!-- Tombol Aksi -->
+        <div class="d-flex gap-2 flex-wrap">
 
             <button type="submit"
-                    id="btnSimpan"
-                    class="btn btn-primary px-4"
-                    disabled>
+                    class="btn btn-primary"
+                    id="btnSimpan">
+                <i class="bi bi-check-circle me-1"></i>
                 Simpan Penerimaan
             </button>
+
+            <a href="{{ route('admin.penerimaan.index') }}"
+               class="btn btn-secondary">
+                Kembali
+            </a>
 
         </div>
 
@@ -195,287 +293,322 @@
 
 </div>
 
-<style>
-    .card {
-        border-radius: 12px;
-        overflow: hidden;
-    }
-
-    .card-header {
-        border-bottom: 1px solid #e9ecef;
-    }
-
-    .penerimaan-table {
-        font-size: 14px;
-    }
-
-    .penerimaan-table thead th {
-        background-color: #f3f5f7;
-        font-weight: 700;
-        padding: 14px 12px;
-        white-space: nowrap;
-    }
-
-    .penerimaan-table tbody td {
-        padding: 12px 10px;
-        vertical-align: middle;
-    }
-
-    .penerimaan-table .form-control {
-        min-width: 110px;
-        font-size: 14px;
-    }
-
-    .penerimaan-table .nama-barang {
-        min-width: 190px;
-    }
-
-    .penerimaan-table .subtotal-terima {
-        min-width: 140px;
-    }
-
-    .form-control[readonly] {
-        background-color: #f8f9fa;
-    }
-</style>
-
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
-    const pengadaanSelect =
-        document.getElementById('idpengadaan');
+    const pengadaanSelect = document.getElementById('idpengadaan');
+    const tabelDetail = document.getElementById('tabelDetail');
+    const pesanDetail = document.getElementById('pesanDetail');
+    const formPenerimaan = document.getElementById('formPenerimaan');
+    const btnSimpan = document.getElementById('btnSimpan');
 
-    const detailBarang =
-        document.getElementById('detailBarang');
+    const totalBarang = document.getElementById('totalBarang');
+    const totalNilai = document.getElementById('totalNilai');
 
-    const totalPenerimaan =
-        document.getElementById('totalPenerimaan');
-
-    const pesanDetail =
-        document.getElementById('pesanDetail');
-
-    const btnSimpan =
-        document.getElementById('btnSimpan');
-
-    const formPenerimaan =
-        document.getElementById('formPenerimaan');
-
-    // URL pengambilan detail melalui Controller
-    const urlDetail = @json(
+    const urlTemplate = @json(
         route('admin.pengadaan.detail-barang', ['id' => '__ID__'])
     );
 
-    // Data sebelumnya jika validasi gagal
     const oldDetail = @json(old('detail', []));
+    const oldPengadaan = @json(old('idpengadaan', ''));
 
-    // Format angka menjadi Rupiah
-    function formatRupiah(nilai) {
-        return 'Rp ' + Number(nilai).toLocaleString('id-ID');
+    let idPengadaanDimuat = '';
+    let nomorPermintaan = 0;
+
+    // Format mata uang rupiah
+    function rupiah(nilai) {
+        return 'Rp ' + Math.round(nilai).toLocaleString('id-ID');
     }
 
-    // Menampilkan pesan informasi
-    function tampilPesan(pesan) {
-        pesanDetail.textContent = pesan;
-        pesanDetail.classList.remove('d-none');
-    }
+    // Membuat elemen dengan teks yang aman
+    function buatElemen(tag, className, teks) {
+        const elemen = document.createElement(tag);
 
-    // Menyembunyikan pesan informasi
-    function sembunyiPesan() {
-        pesanDetail.classList.add('d-none');
-    }
-
-    // ==========================================
-    // MENGHITUNG TOTAL PENERIMAAN
-    // ==========================================
-    function hitungTotal() {
-
-        let total = 0;
-        let jumlahBarangAktif = 0;
-        let semuaValid = true;
-
-        detailBarang.querySelectorAll('tr').forEach(function (baris) {
-
-            const centang = baris.querySelector('.pilih-terima');
-            const jumlah = baris.querySelector('.jumlah-terima');
-            const harga = baris.querySelector('.harga-terima');
-            const subtotal = baris.querySelector('.subtotal-terima');
-            const idbarang = baris.querySelector('.id-barang');
-            const jumlahPesan = baris.querySelector('.jumlah-pesan');
-
-            const aktif = centang.checked;
-
-            jumlah.disabled = !aktif;
-            harga.disabled = !aktif;
-            idbarang.disabled = !aktif;
-
-            if (!aktif) {
-                subtotal.value = formatRupiah(0);
-                return;
-            }
-
-            jumlahBarangAktif++;
-
-            const jumlahNilai = Number(jumlah.value);
-            const hargaNilai = Number(harga.value);
-            const batasPesan = Number(jumlahPesan.value);
-
-            const valid =
-                Number.isInteger(jumlahNilai) &&
-                jumlahNilai >= 1 &&
-                jumlahNilai <= batasPesan &&
-                Number.isInteger(hargaNilai) &&
-                hargaNilai >= 0;
-
-            if (!valid) {
-                semuaValid = false;
-            }
-
-            const nilai = valid
-                ? jumlahNilai * hargaNilai
-                : 0;
-
-            subtotal.value = formatRupiah(nilai);
-
-            total += nilai;
-        });
-
-        totalPenerimaan.textContent = formatRupiah(total);
-
-        btnSimpan.disabled =
-            jumlahBarangAktif === 0 ||
-            pengadaanSelect.value === '' ||
-            !semuaValid;
-    }
-
-    // ==========================================
-    // MEMBUAT BARIS DARI DETAIL PENGADAAN
-    // ==========================================
-    function buatBaris(barang, index) {
-
-        const tr = document.createElement('tr');
-
-        tr.className = 'baris-barang';
-
-        tr.innerHTML = `
-            <td class="text-center">
-                <input type="checkbox"
-                       class="form-check-input pilih-terima"
-                       checked>
-            </td>
-
-            <td>
-                <input type="text"
-                       class="form-control nama-barang"
-                       readonly>
-
-                <input type="hidden"
-                       class="id-barang"
-                       name="detail[${index}][idbarang]">
-            </td>
-
-            <td>
-                <input type="number"
-                       class="form-control jumlah-pesan"
-                       readonly>
-            </td>
-
-            <td>
-                <input type="number"
-                       name="detail[${index}][jumlah_terima]"
-                       class="form-control jumlah-terima"
-                       min="1"
-                       step="1"
-                       required>
-            </td>
-
-            <td>
-                <input type="number"
-                       name="detail[${index}][harga_satuan_terima]"
-                       class="form-control harga-terima"
-                       min="0"
-                       step="1"
-                       readonly>
-            </td>
-
-            <td>
-                <input type="text"
-                       class="form-control subtotal-terima"
-                       readonly>
-            </td>
-        `;
-
-        // Mengisi data barang dari View
-        tr.querySelector('.nama-barang').value =
-            barang.nama_barang;
-
-        tr.querySelector('.id-barang').value =
-            barang.idbarang;
-
-        tr.querySelector('.jumlah-pesan').value =
-            barang.jumlah_pesan;
-
-        tr.querySelector('.jumlah-terima').value =
-            barang.jumlah_pesan;
-
-        tr.querySelector('.jumlah-terima').max =
-            barang.jumlah_pesan;
-
-        tr.querySelector('.harga-terima').value =
-            barang.harga_satuan;
-
-        // Mengembalikan nilai sebelumnya
-        if (Array.isArray(oldDetail) && oldDetail.length > 0) {
-
-            const lama = oldDetail.find(function (item) {
-                return Number(item.idbarang) ===
-                       Number(barang.idbarang);
-            });
-
-            if (lama) {
-                tr.querySelector('.jumlah-terima').value =
-                    lama.jumlah_terima;
-
-                tr.querySelector('.harga-terima').value =
-                    barang.harga_satuan;
-            } else {
-                tr.querySelector('.pilih-terima').checked = false;
-            }
+        if (className) {
+            elemen.className = className;
         }
 
-        return tr;
+        if (teks !== undefined) {
+            elemen.textContent = teks;
+        }
+
+        return elemen;
     }
 
-    // ==========================================
-    // MENGAMBIL BARANG DARI PENGADAAN
-    // ==========================================
-    async function ambilDetailPengadaan() {
+    // Menampilkan pesan pada tabel
+    function tampilkanPesan(teks) {
+        tabelDetail.replaceChildren();
 
-        const idpengadaan = pengadaanSelect.value;
+        const baris = document.createElement('tr');
 
-        detailBarang.innerHTML = '';
-        totalPenerimaan.textContent = formatRupiah(0);
-        btnSimpan.disabled = true;
+        const kolom = buatElemen(
+            'td',
+            'text-center text-muted py-4',
+            teks
+        );
 
-        if (!idpengadaan) {
-            tampilPesan(
-                'Pilih pengadaan terlebih dahulu untuk menampilkan detail barang.'
+        kolom.colSpan = 8;
+
+        baris.appendChild(kolom);
+        tabelDetail.appendChild(baris);
+    }
+
+    // Menghitung jumlah dan nilai penerimaan
+    function hitungRingkasan() {
+        let totalJumlah = 0;
+        let totalHarga = 0;
+
+        tabelDetail.querySelectorAll('.baris-detail').forEach(function (baris) {
+
+            const checkbox = baris.querySelector('.pilih-detail');
+            const jumlahInput = baris.querySelector('.jumlah-terima');
+            const subtotalKolom = baris.querySelector('.subtotal-detail');
+
+            const harga = Number(baris.dataset.harga);
+
+            const jumlah = checkbox.checked
+                ? Number(jumlahInput.value) || 0
+                : 0;
+
+            const subtotal = jumlah * harga;
+
+            subtotalKolom.textContent = rupiah(subtotal);
+
+            totalJumlah += jumlah;
+            totalHarga += subtotal;
+        });
+
+        totalBarang.textContent = totalJumlah.toLocaleString('id-ID');
+        totalNilai.textContent = rupiah(totalHarga);
+    }
+
+    // Memberikan nama input hanya pada barang yang dipilih
+    function perbaruiNamaInput() {
+        let index = 0;
+
+        tabelDetail.querySelectorAll('.baris-detail').forEach(function (baris) {
+
+            const checkbox = baris.querySelector('.pilih-detail');
+            const jumlahInput = baris.querySelector('.jumlah-terima');
+
+            const idBarangInput = baris.querySelector(
+                'input[type="hidden"]'
             );
+
+            if (checkbox.checked) {
+                idBarangInput.name = `detail[${index}][idbarang]`;
+                jumlahInput.name = `detail[${index}][jumlah_terima]`;
+                index++;
+            } else {
+                idBarangInput.removeAttribute('name');
+                jumlahInput.removeAttribute('name');
+            }
+        });
+    }
+
+    // Menampilkan barang berdasarkan pengadaan
+    function tampilkanBarang(data) {
+        tabelDetail.replaceChildren();
+
+        const barangTersisa = data.filter(function (item) {
+            return Number(item.sisa_terima) > 0;
+        });
+
+        if (barangTersisa.length === 0) {
+            tampilkanPesan(
+                'Semua barang pada pengadaan ini sudah diterima.'
+            );
+
+            pesanDetail.textContent =
+                'Tidak ada sisa barang yang dapat diterima.';
+
             return;
         }
 
-        tampilPesan('Mengambil detail barang pengadaan...');
+        barangTersisa.forEach(function (item) {
+
+            const baris = document.createElement('tr');
+
+            baris.className = 'baris-detail';
+            baris.dataset.harga = item.harga_satuan;
+
+            // Checkbox pilih barang
+            const pilihKolom = buatElemen('td', 'text-center');
+            const pilihInput = document.createElement('input');
+
+            pilihInput.type = 'checkbox';
+            pilihInput.className = 'form-check-input pilih-detail';
+
+            pilihInput.setAttribute(
+                'aria-label',
+                'Pilih barang ' + item.nama_barang
+            );
+
+            pilihKolom.appendChild(pilihInput);
+
+            // Nama barang
+            const namaKolom = buatElemen(
+                'td',
+                '',
+                item.nama_barang
+            );
+
+            // Jumlah dipesan
+            const pesanKolom = buatElemen(
+                'td',
+                'text-center',
+                Number(item.jumlah_pesan).toLocaleString('id-ID')
+            );
+
+            // Jumlah yang sudah diterima
+            const sudahKolom = buatElemen(
+                'td',
+                'text-center',
+                Number(item.jumlah_sudah_terima).toLocaleString('id-ID')
+            );
+
+            // Sisa penerimaan
+            const sisaKolom = buatElemen(
+                'td',
+                'text-center fw-semibold',
+                Number(item.sisa_terima).toLocaleString('id-ID')
+            );
+
+            // Harga satuan
+            const hargaKolom = buatElemen(
+                'td',
+                'text-nowrap',
+                rupiah(Number(item.harga_satuan))
+            );
+
+            // Input jumlah terima
+            const jumlahKolom = buatElemen('td');
+
+            const jumlahInput = document.createElement('input');
+
+            jumlahInput.type = 'number';
+            jumlahInput.className = 'form-control jumlah-terima';
+
+            jumlahInput.min = '1';
+            jumlahInput.max = String(item.sisa_terima);
+            jumlahInput.step = '1';
+
+            jumlahInput.disabled = true;
+            jumlahInput.required = false;
+
+            // Input ID barang
+            const idBarangInput = document.createElement('input');
+
+            idBarangInput.type = 'hidden';
+            idBarangInput.value = item.idbarang;
+            idBarangInput.disabled = true;
+
+            jumlahKolom.appendChild(jumlahInput);
+            jumlahKolom.appendChild(idBarangInput);
+
+            // Subtotal barang
+            const subtotalKolom = buatElemen(
+                'td',
+                'text-nowrap subtotal-detail',
+                'Rp 0'
+            );
+
+            baris.appendChild(pilihKolom);
+            baris.appendChild(namaKolom);
+            baris.appendChild(pesanKolom);
+            baris.appendChild(sudahKolom);
+            baris.appendChild(sisaKolom);
+            baris.appendChild(hargaKolom);
+            baris.appendChild(jumlahKolom);
+            baris.appendChild(subtotalKolom);
+
+            tabelDetail.appendChild(baris);
+
+            // Mengaktifkan input ketika barang dipilih
+            pilihInput.addEventListener('change', function () {
+
+                jumlahInput.disabled = !pilihInput.checked;
+                idBarangInput.disabled = !pilihInput.checked;
+
+                jumlahInput.required = pilihInput.checked;
+
+                if (pilihInput.checked) {
+                    if (!jumlahInput.value) {
+                        jumlahInput.value = '1';
+                    }
+                } else {
+                    jumlahInput.value = '';
+                }
+
+                perbaruiNamaInput();
+                hitungRingkasan();
+            });
+
+            // Menghitung ulang subtotal ketika jumlah berubah
+            jumlahInput.addEventListener('input', hitungRingkasan);
+
+            // Mengembalikan input lama jika validasi gagal
+            const dataLama = Object.values(oldDetail).find(function (lama) {
+                return String(lama.idbarang) === String(item.idbarang);
+            });
+
+            if (
+                dataLama &&
+                String(pengadaanSelect.value) === String(oldPengadaan)
+            ) {
+                pilihInput.checked = true;
+                jumlahInput.disabled = false;
+                idBarangInput.disabled = false;
+                jumlahInput.required = true;
+
+                jumlahInput.value = dataLama.jumlah_terima || '';
+            }
+        });
+
+        perbaruiNamaInput();
+        hitungRingkasan();
+
+        pesanDetail.textContent =
+            'Pilih barang yang diterima dan masukkan jumlah penerimaannya.';
+    }
+
+    // Memuat detail pengadaan dari Controller
+    async function muatDetail() {
+
+        const idPengadaan = pengadaanSelect.value;
+        const permintaanIni = ++nomorPermintaan;
+
+        idPengadaanDimuat = '';
+
+        totalBarang.textContent = '0';
+        totalNilai.textContent = 'Rp 0';
+
+        if (!idPengadaan) {
+            tampilkanPesan('Belum ada pengadaan yang dipilih.');
+
+            pesanDetail.textContent =
+                'Pilih pengadaan terlebih dahulu.';
+
+            return;
+        }
+
+        tampilkanPesan('Memuat detail barang...');
+
+        pesanDetail.textContent =
+            'Mengambil data barang dari pengadaan.';
+
+        const url = urlTemplate.replace(
+            '__ID__',
+            encodeURIComponent(idPengadaan)
+        );
 
         try {
-
-            const url = urlDetail.replace(
-                '__ID__',
-                encodeURIComponent(idpengadaan)
-            );
 
             const response = await fetch(url, {
                 headers: {
                     'Accept': 'application/json'
-                }
+                },
+                credentials: 'same-origin'
             });
 
             if (!response.ok) {
@@ -484,87 +617,83 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const data = await response.json();
 
-            // Abaikan data jika pengguna sudah berpindah pilihan
-            if (pengadaanSelect.value !== idpengadaan) {
+            // Mengabaikan respons yang sudah tidak relevan
+            if (permintaanIni !== nomorPermintaan) {
                 return;
             }
 
-            if (!Array.isArray(data) || data.length === 0) {
-                tampilPesan(
-                    'Pengadaan ini belum memiliki detail barang.'
-                );
-                return;
-            }
+            idPengadaanDimuat = idPengadaan;
 
-            data.forEach(function (barang, index) {
-                detailBarang.appendChild(
-                    buatBaris(barang, index)
-                );
-            });
-
-            sembunyiPesan();
-            hitungTotal();
+            tampilkanBarang(data);
 
         } catch (error) {
 
-            // Jangan menimpa data milik pilihan yang baru
-            if (pengadaanSelect.value !== idpengadaan) {
+            if (permintaanIni !== nomorPermintaan) {
                 return;
             }
 
-            detailBarang.innerHTML = '';
+            tampilkanPesan('Detail barang gagal dimuat.');
 
-            tampilPesan(
-                'Detail pengadaan tidak dapat dimuat.'
-            );
-
-            btnSimpan.disabled = true;
-
-            console.error(error);
+            pesanDetail.textContent =
+                'Periksa koneksi atau coba pilih pengadaan kembali.';
         }
     }
 
-    // Pengadaan dipilih atau diubah
-    pengadaanSelect.addEventListener(
-        'change',
-        ambilDetailPengadaan
-    );
+    pengadaanSelect.addEventListener('change', muatDetail);
 
-    // Jumlah diterima berubah
-    detailBarang.addEventListener('input', function (event) {
-
-        if (event.target.matches('.jumlah-terima')) {
-            hitungTotal();
-        }
-    });
-
-    // Centang barang berubah
-    detailBarang.addEventListener('change', function (event) {
-
-        if (event.target.matches('.pilih-terima')) {
-            hitungTotal();
-        }
-    });
-
-    // Mencegah pengiriman data tidak valid
+    // Validasi sebelum form dikirim
     formPenerimaan.addEventListener('submit', function (event) {
 
-        hitungTotal();
+        const pilihan = tabelDetail.querySelectorAll(
+            '.pilih-detail:checked'
+        );
 
-        if (btnSimpan.disabled) {
+        if (
+            !idPengadaanDimuat ||
+            idPengadaanDimuat !== pengadaanSelect.value ||
+            pilihan.length === 0
+        ) {
             event.preventDefault();
+
+            alert('Pilih minimal satu barang yang akan diterima.');
             return;
         }
+
+        for (const checkbox of pilihan) {
+
+            const baris = checkbox.closest('.baris-detail');
+            const input = baris.querySelector('.jumlah-terima');
+
+            const sisa = Number(input.max);
+            const jumlah = Number(input.value);
+
+            if (
+                !Number.isInteger(jumlah) ||
+                jumlah < 1 ||
+                jumlah > sisa
+            ) {
+                event.preventDefault();
+
+                alert(
+                    'Jumlah penerimaan harus antara 1 dan ' +
+                    sisa + ' untuk barang yang dipilih.'
+                );
+
+                input.focus();
+                return;
+            }
+        }
+
+        perbaruiNamaInput();
 
         btnSimpan.disabled = true;
         btnSimpan.textContent = 'Menyimpan...';
     });
 
-    // Mengambil data jika ada pengadaan terpilih
+    // Memuat detail apabila form kembali dari validasi
     if (pengadaanSelect.value) {
-        ambilDetailPengadaan();
+        muatDetail();
     }
-
 });
 </script>
 

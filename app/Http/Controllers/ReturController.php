@@ -8,10 +8,13 @@ use Illuminate\Validation\ValidationException;
 
 class ReturController extends Controller
 {
-    // menampilkan daftar retur
-    public function index()
+    // Menampilkan daftar retur
+    public function index(Request $request)
     {
-        // Mengambil data retur dari View
+        if ((int) $request->session()->get('idrole') !== 1) {
+            abort(403, 'Akses khusus Admin.');
+        }
+
         $retur = DB::select("
             SELECT *
             FROM v_retur
@@ -23,82 +26,60 @@ class ReturController extends Controller
         ]);
     }
 
-    // ==========================================
-    // MENAMPILKAN FORM TAMBAH RETUR
-    // ==========================================
     public function create(Request $request)
     {
-        // Mengambil identitas Admin dari session login
-        $iduser = (int) $request->session()->get('iduser');
-        $username = $request->session()->get('username');
-
-        // Memastikan pengguna memiliki role Admin
-        if (
-            !$iduser ||
-            (int) $request->session()->get('idrole') !== 1
-        ) {
+        if ((int) $request->session()->get('idrole') !== 1) {
             abort(403, 'Akses khusus Admin.');
         }
 
-        // Mengambil daftar penerimaan beserta vendor
         $penerimaan = DB::select("
-            SELECT
+            SELECT DISTINCT
                 p.idpenerimaan,
-                p.created_at,
-                v.nama_vendor
-            FROM penerimaan p
-            JOIN pengadaan pg
-                ON p.idpengadaan = pg.idpengadaan
-            JOIN vendor v
-                ON pg.idvendor = v.idvendor
+                p.idpengadaan,
+                p.nama_vendor
+            FROM v_penerimaan p
+            JOIN v_barang_retur b
+                ON p.idpenerimaan = b.idpenerimaan
+            WHERE b.sisa_bisa_retur > 0
+            AND b.stok_sekarang > 0
             ORDER BY p.idpenerimaan DESC
         ");
 
-        // Mengambil detail barang yang masih dapat diretur
-        $idpenerimaan = $request->query('idpenerimaan');
-        $barang = [];
-
-        if (
-            $idpenerimaan !== null &&
-            ctype_digit((string) $idpenerimaan)
-        ) {
-            $barang = DB::select("
-                SELECT *
-                FROM v_barang_retur
-                WHERE idpenerimaan = ?
-                  AND sisa_bisa_retur > 0
-                ORDER BY nama_barang ASC
-            ", [$idpenerimaan]);
-        }
-
         return view('admin.retur.create', [
             'penerimaan' => $penerimaan,
-            'barang' => $barang,
-            'idpenerimaan' => $idpenerimaan,
-            'iduser' => $iduser,
-            'username' => $username
+            'username' => $request->session()->get('username')
         ]);
     }
 
-    // ==========================================
-    // MENYIMPAN TRANSAKSI RETUR
-    // ==========================================
-    public function store(Request $request)
+    // Mengambil barang berdasarkan penerimaan
+    public function getBarang(Request $request, int $id)
     {
-        // Mengambil ID Admin yang sedang login
-        $iduser = (int) $request->session()->get('iduser');
-
-        // Memastikan pengguna memiliki role Admin
-        if (
-            !$iduser ||
-            (int) $request->session()->get('idrole') !== 1
-        ) {
+        if ((int) $request->session()->get('idrole') !== 1) {
             abort(403, 'Akses khusus Admin.');
         }
 
-        // Validasi data retur
-        // iduser tidak lagi diambil dari form
-        $request->validate([
+        $barang = DB::select("
+            SELECT *
+            FROM v_barang_retur
+            WHERE idpenerimaan = ?
+              AND sisa_bisa_retur > 0
+            ORDER BY iddetail_penerimaan ASC
+        ", [$id]);
+
+        return response()->json($barang);
+    }
+
+    // Menyimpan transaksi retur
+    public function store(Request $request)
+    {
+        $idrole = (int) $request->session()->get('idrole');
+        $iduser = (int) $request->session()->get('iduser');
+
+        if ($idrole !== 1 || !$iduser) {
+            abort(403, 'Akses khusus Admin.');
+        }
+
+        $data = $request->validate([
             'idpenerimaan' =>
                 'required|integer|exists:penerimaan,idpenerimaan',
 
@@ -108,167 +89,215 @@ class ReturController extends Controller
             'detail.*.iddetail_penerimaan' =>
                 'required|integer|distinct|exists:detail_penerimaan,iddetail_penerimaan',
 
-            'detail.*.jumlah' =>
+            'detail.*.jumlah_retur' =>
                 'required|integer|min:1',
 
             'detail.*.alasan' =>
-                'required|string|max:200'
+                'required|string|max:255'
         ]);
 
-        // Transaksi retur dan perubahan stok
-        // disimpan dalam satu transaksi database
-        DB::transaction(function () use ($request, $iduser) {
+        DB::transaction(function () use ($data, $iduser) {
 
-            // Mengumpulkan rincian retur
+            // Mengunci transaksi penerimaan
+            $header = DB::select("
+                SELECT idpenerimaan
+                FROM penerimaan
+                WHERE idpenerimaan = ?
+                FOR UPDATE
+            ", [$data['idpenerimaan']]);
+
+            if (empty($header)) {
+                throw ValidationException::withMessages([
+                    'idpenerimaan' =>
+                        'Data penerimaan tidak ditemukan.'
+                ]);
+            }
+
             $detailValid = [];
-            $jumlahPerBarang = [];
 
-            foreach ($request->detail as $item) {
+            // Mengunci barang secara berurutan
+            $idBarang = array_map(
+                'intval',
+                array_column(
+                    $data['detail'],
+                    'iddetail_penerimaan'
+                )
+            );
 
-                // Mengambil barang dari View Retur
+            sort($idBarang);
+
+            $placeholder = implode(
+                ',',
+                array_fill(0, count($idBarang), '?')
+            );
+
+            $barangDetail = DB::select("
+                SELECT iddetail_penerimaan, idbarang
+                FROM detail_penerimaan
+                WHERE iddetail_penerimaan IN ($placeholder)
+                  AND idpenerimaan = ?
+                ORDER BY iddetail_penerimaan
+                FOR UPDATE
+            ", array_merge(
+                $idBarang,
+                [(int) $data['idpenerimaan']]
+            ));
+
+            if (count($barangDetail) !== count($idBarang)) {
+                throw ValidationException::withMessages([
+                    'detail' =>
+                        'Barang tidak sesuai dengan penerimaan.'
+                ]);
+            }
+
+            // Mengunci barang yang stoknya akan berkurang
+            $idStok = array_map(
+                'intval',
+                array_column($barangDetail, 'idbarang')
+            );
+
+            $idStok = array_values(array_unique($idStok));
+            sort($idStok);
+
+            $placeholderStok = implode(
+                ',',
+                array_fill(0, count($idStok), '?')
+            );
+
+            DB::select("
+                SELECT idbarang
+                FROM barang
+                WHERE idbarang IN ($placeholderStok)
+                ORDER BY idbarang
+                FOR UPDATE
+            ", $idStok);
+
+            // Memvalidasi jumlah retur dan stok
+            $penguranganPerBarang = [];
+
+            foreach ($data['detail'] as $item) {
+
                 $hasil = DB::select("
                     SELECT *
                     FROM v_barang_retur
-                    WHERE iddetail_penerimaan = ?
-                      AND idpenerimaan = ?
+                    WHERE idpenerimaan = ?
+                      AND iddetail_penerimaan = ?
                 ", [
-                    $item['iddetail_penerimaan'],
-                    $request->idpenerimaan
+                    $data['idpenerimaan'],
+                    $item['iddetail_penerimaan']
                 ]);
 
                 $barang = $hasil[0] ?? null;
+                $jumlah = (int) $item['jumlah_retur'];
 
-                if (!$barang) {
+                if (!$barang ||
+                    $jumlah > (int) $barang->sisa_bisa_retur) {
+
                     throw ValidationException::withMessages([
                         'detail' =>
-                            'Barang tidak sesuai dengan penerimaan.'
+                            'Jumlah retur melebihi barang yang dapat diretur.'
                     ]);
                 }
 
                 $idbarang = (int) $barang->idbarang;
 
+                $penguranganPerBarang[$idbarang] =
+                    ($penguranganPerBarang[$idbarang] ?? 0) + $jumlah;
+
                 $detailValid[] = [
                     'iddetail_penerimaan' =>
                         (int) $item['iddetail_penerimaan'],
-
-                    'idbarang' => $idbarang,
-
-                    'jumlah' => (int) $item['jumlah'],
-
-                    'alasan' => $item['alasan']
+                    'jumlah_retur' => $jumlah,
+                    'alasan' => trim($item['alasan'])
                 ];
-
-                // Menjumlahkan retur untuk setiap barang
-                if (!isset($jumlahPerBarang[$idbarang])) {
-                    $jumlahPerBarang[$idbarang] = 0;
-                }
-
-                $jumlahPerBarang[$idbarang] +=
-                    (int) $item['jumlah'];
             }
 
-            // ==========================================
-            // MENGUNCI BARANG SELAMA PEMERIKSAAN STOK
-            // ==========================================
-            $ids = array_keys($jumlahPerBarang);
-            sort($ids);
-
-            foreach ($ids as $idbarang) {
-                DB::select("
-                    SELECT idbarang
-                    FROM barang
-                    WHERE idbarang = ?
-                    FOR UPDATE
-                ", [$idbarang]);
-            }
-
-            // ==========================================
-            // MEMERIKSA SISA JUMLAH YANG DAPAT DIRETUR
-            // ==========================================
-            foreach ($detailValid as $item) {
-
-                $hasil = DB::select("
-                    SELECT sisa_bisa_retur
-                    FROM v_barang_retur
-                    WHERE iddetail_penerimaan = ?
-                ", [
-                    $item['iddetail_penerimaan']
-                ]);
-
-                $sisa = (int) (
-                    $hasil[0]->sisa_bisa_retur ?? 0
-                );
-
-                if ($item['jumlah'] > $sisa) {
-                    throw ValidationException::withMessages([
-                        'detail' =>
-                            'Jumlah retur melebihi sisa barang yang dapat diretur.'
-                    ]);
-                }
-            }
-
-            // ==========================================
-            // MEMERIKSA STOK AKTUAL PER BARANG
-            // ==========================================
-            foreach ($jumlahPerBarang as $idbarang => $jumlah) {
+            // Stok harus cukup untuk seluruh detail retur
+            foreach ($penguranganPerBarang as $idbarang => $jumlah) {
 
                 $hasilStok = DB::select("
-                    SELECT fn_stok_sekarang(?) AS stok
+                    SELECT stok_sekarang
+                    FROM v_barang_retur
+                    WHERE idbarang = ?
+                    LIMIT 1
                 ", [$idbarang]);
 
-                $stok = (int) $hasilStok[0]->stok;
+                $stok = (int) ($hasilStok[0]->stok_sekarang ?? 0);
 
                 if ($jumlah > $stok) {
                     throw ValidationException::withMessages([
                         'detail' =>
-                            'Stok barang tidak mencukupi untuk retur.'
+                            'Stok barang tidak cukup untuk retur.'
                     ]);
                 }
             }
 
-            // ==========================================
-            // MEMBUAT HEADER RETUR MELALUI SP
-            // ==========================================
-            // Parameter:
-            // 1. ID penerimaan
-            // 2. ID Admin dari session login
-
+            // Menyimpan header retur melalui SP
             $hasilRetur = DB::select(
                 'CALL sp_tambah_retur(?, ?)',
                 [
-                    $request->idpenerimaan,
+                    $data['idpenerimaan'],
                     $iduser
                 ]
             );
 
-            // Mengambil ID retur yang baru dibuat
+            if (!isset($hasilRetur[0]->idretur)) {
+                throw ValidationException::withMessages([
+                    'detail' => 'Gagal membuat transaksi retur.'
+                ]);
+            }
+
             $idretur = (int) $hasilRetur[0]->idretur;
 
-            // ==========================================
-            // MENYIMPAN DETAIL RETUR MELALUI SP
-            // ==========================================
+            // Menyimpan detail retur melalui SP
             foreach ($detailValid as $item) {
 
                 DB::statement(
                     'CALL sp_tambah_detail_retur(?, ?, ?, ?)',
                     [
-                        $item['jumlah'],
+                        $item['jumlah_retur'],
                         $item['alasan'],
                         $idretur,
                         $item['iddetail_penerimaan']
                     ]
                 );
-            }
 
-            // Trigger trg_stok_keluar_retur
-            // otomatis mencatat pengurangan stok
+                // Trigger otomatis mencatat stok keluar
+            }
         });
 
         return redirect()
             ->route('admin.retur.index')
-            ->with(
-                'success',
-                'Data retur berhasil ditambahkan.'
-            );
+            ->with('success', 'Retur barang berhasil disimpan.');
+    }
+
+    // Menampilkan detail retur
+    public function show(Request $request, int $id)
+    {
+        if ((int) $request->session()->get('idrole') !== 1) {
+            abort(403, 'Akses khusus Admin.');
+        }
+
+        $hasil = DB::select("
+            SELECT *
+            FROM v_retur
+            WHERE idretur = ?
+        ", [$id]);
+
+        if (empty($hasil)) {
+            abort(404, 'Data retur tidak ditemukan.');
+        }
+
+        $detail = DB::select("
+            SELECT *
+            FROM v_detail_retur
+            WHERE idretur = ?
+            ORDER BY iddetail_retur ASC
+        ", [$id]);
+
+        return view('admin.retur.show', [
+            'retur' => $hasil[0],
+            'detail' => $detail
+        ]);
     }
 }

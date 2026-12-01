@@ -1,4 +1,6 @@
-@extends('layouts.admin')
+@extends('layouts.app')
+
+@section('title', 'Kartu Stok')
 
 @section('content')
 
@@ -6,13 +8,13 @@
 
     {{-- JUDUL HALAMAN --}}
     <div class="mb-4">
-        <h3 class="fw-bold mb-2">Kartu Stok Barang</h3>
+        <h3 class="fw-bold mb-2">Kartu Stok</h3>
         <p class="text-muted mb-0">
-            Riwayat pergerakan stok masuk dan keluar Maison Glow
+            Monitoring riwayat pergerakan stok barang Maison Glow
         </p>
     </div>
 
-    {{-- FILTER DATA --}}
+    {{-- FILTER KARTU STOK --}}
     <div class="card border-0 shadow-sm mb-4">
 
         <div class="card-header bg-white px-4 py-3">
@@ -26,90 +28,155 @@
 
                 <div class="row g-3 align-items-end">
 
-                    {{-- FILTER BARANG --}}
                     <div class="col-md-4">
-                        <label class="form-label fw-semibold">
+                        <label for="idbarang" class="form-label fw-semibold">
                             Nama Barang
                         </label>
 
-                        <select name="idbarang" class="form-select">
+                        <select name="idbarang"
+                                id="idbarang"
+                                class="form-select">
+
                             <option value="">Semua Barang</option>
 
                             @foreach ($barang as $item)
                                 <option value="{{ $item->idbarang }}"
-                                    @selected((string) $idbarang === (string) $item->idbarang)>
+                                    {{ (string) $idbarang === (string) $item->idbarang ? 'selected' : '' }}>
                                     {{ $item->nama }}
                                 </option>
                             @endforeach
+
                         </select>
                     </div>
 
-                    {{-- FILTER JENIS --}}
                     <div class="col-md-3">
-                        <label class="form-label fw-semibold">
+                        <label for="jenis" class="form-label fw-semibold">
                             Jenis Transaksi
                         </label>
 
-                        <select name="jenis" class="form-select">
+                        <select name="jenis"
+                                id="jenis"
+                                class="form-select">
+
                             <option value="">Semua Jenis</option>
 
                             <option value="Masuk"
-                                @selected($jenis === 'Masuk')>
+                                {{ $jenis === 'Masuk' ? 'selected' : '' }}>
                                 Masuk
                             </option>
 
                             <option value="Keluar"
-                                @selected($jenis === 'Keluar')>
+                                {{ $jenis === 'Keluar' ? 'selected' : '' }}>
                                 Keluar
                             </option>
+
                         </select>
                     </div>
 
-                    {{-- FILTER SUMBER --}}
                     <div class="col-md-3">
-                        <label class="form-label fw-semibold">
+                        <label for="sumber" class="form-label fw-semibold">
                             Sumber Transaksi
                         </label>
 
-                        <select name="sumber" class="form-select">
+                        <select name="sumber"
+                                id="sumber"
+                                class="form-select">
+
                             <option value="">Semua Sumber</option>
 
                             <option value="Penerimaan"
-                                @selected($sumber === 'Penerimaan')>
+                                {{ $sumber === 'Penerimaan' ? 'selected' : '' }}>
                                 Penerimaan
                             </option>
 
                             <option value="Penjualan"
-                                @selected($sumber === 'Penjualan')>
+                                {{ $sumber === 'Penjualan' ? 'selected' : '' }}>
                                 Penjualan
                             </option>
 
                             <option value="Retur ke Vendor"
-                                @selected($sumber === 'Retur ke Vendor')>
+                                {{ $sumber === 'Retur ke Vendor' ? 'selected' : '' }}>
                                 Retur ke Vendor
                             </option>
+
+                            <option value="Koreksi Penerimaan"
+                                {{ $sumber === 'Koreksi Penerimaan' ? 'selected' : '' }}>
+                                Koreksi Penerimaan
+                            </option>
+
                         </select>
                     </div>
 
-                    <div class="col-md-2 d-grid gap-2">
-                        <button type="submit" class="btn btn-primary">
-                            Filter
-                        </button>
+                    <div class="col-md-2">
+                        <div class="d-flex gap-2">
+                            <button type="submit"
+                                    class="btn btn-primary flex-fill">
+                                Filter
+                            </button>
 
-                        <a href="{{ route('admin.kartu-stok.index') }}"
-                           class="btn btn-outline-secondary">
-                            Reset
-                        </a>
+                            <a href="{{ route('admin.kartu-stok.index') }}"
+                               class="btn btn-outline-secondary">
+                                Reset
+                            </a>
+                        </div>
                     </div>
 
                 </div>
+
             </form>
 
         </div>
     </div>
 
-    {{-- TABEL KARTU STOK --}}
-    <div class="card border-0 shadow-sm mb-4">
+    {{-- RINGKASAN KARTU STOK --}}
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <p class="text-muted mb-2">
+                        Jumlah Riwayat
+                    </p>
+
+                    <h3 class="fw-bold mb-0">
+                        {{ number_format(count($kartuStok), 0, ',', '.') }}
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <p class="text-muted mb-2">
+                        Total Stok Masuk
+                    </p>
+
+                    <h3 class="fw-bold text-success mb-0">
+                        {{ number_format(collect($kartuStok)->sum('masuk'), 0, ',', '.') }}
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <p class="text-muted mb-2">
+                        Total Stok Keluar
+                    </p>
+
+                    <h3 class="fw-bold text-danger mb-0">
+                        {{ number_format(collect($kartuStok)->sum('keluar'), 0, ',', '.') }}
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    {{-- TABEL RIWAYAT --}}
+    <div class="card border-0 shadow-sm">
 
         <div class="card-header bg-white px-4 py-3">
             <h5 class="fw-bold mb-0">
@@ -121,35 +188,34 @@
 
             <div class="table-responsive">
 
-                <table class="table table-bordered table-hover align-middle kartu-table">
+                <table class="table table-bordered table-hover align-middle stok-table">
 
                     <thead class="table-light">
                         <tr>
                             <th>No</th>
-                            <th>Tanggal</th>
+                            <th>ID Kartu Stok</th>
                             <th>Nama Barang</th>
                             <th>Jenis Transaksi</th>
                             <th>Sumber Transaksi</th>
-                            <th>Keterangan</th>
-                            <th class="text-center">Masuk</th>
-                            <th class="text-center">Keluar</th>
-                            <th class="text-center">Stok Akhir</th>
+                            <th>Stok Masuk</th>
+                            <th>Stok Keluar</th>
+                            <th>Stok Akhir</th>
+                            <th>ID Transaksi</th>
                         </tr>
                     </thead>
 
                     <tbody>
+
                         @forelse ($kartuStok as $item)
+
                             <tr>
-
-                                <td>
-                                    {{ $loop->iteration }}
-                                </td>
-
-                                <td class="text-nowrap">
-                                    {{ \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y H:i') }}
-                                </td>
+                                <td>{{ $loop->iteration }}</td>
 
                                 <td class="fw-semibold">
+                                    #{{ $item->idkartu_stok }}
+                                </td>
+
+                                <td>
                                     {{ $item->nama_barang }}
                                 </td>
 
@@ -173,42 +239,43 @@
                                     {{ $item->sumber_transaksi }}
                                 </td>
 
-                                <td class="text-nowrap">
-                                    {{ $item->keterangan }}
+                                <td class="text-success fw-semibold">
+                                    {{ number_format($item->masuk, 0, ',', '.') }}
                                 </td>
 
-                                <td class="text-center text-success fw-semibold">
-                                    {{ $item->masuk > 0 ? '+' . $item->masuk : '0' }}
+                                <td class="text-danger fw-semibold">
+                                    {{ number_format($item->keluar, 0, ',', '.') }}
                                 </td>
 
-                                <td class="text-center text-danger fw-semibold">
-                                    {{ $item->keluar > 0 ? '-' . $item->keluar : '0' }}
+                                <td class="fw-bold">
+                                    {{ number_format($item->stok_akhir, 0, ',', '.') }}
                                 </td>
 
-                                <td class="text-center fw-bold">
-                                    {{ $item->stok_akhir }}
+                                <td>
+                                    #{{ $item->idtransaksi }}
                                 </td>
-
                             </tr>
+
                         @empty
+
                             <tr>
                                 <td colspan="9"
                                     class="text-center text-muted py-5">
-                                    Belum ada data pergerakan stok.
+                                    Tidak ada riwayat kartu stok
+                                    yang sesuai dengan filter.
                                 </td>
                             </tr>
+
                         @endforelse
+
                     </tbody>
 
                 </table>
-            </div>
 
-            <div class="mt-3 text-muted small">
-                Menampilkan {{ count($kartuStok) }} riwayat transaksi.
-                Seluruh pencatatan stok dilakukan otomatis melalui Trigger database.
             </div>
-
+            
         </div>
+
     </div>
 
 </div>
@@ -223,27 +290,19 @@
         border-bottom: 1px solid #e9ecef;
     }
 
-    .kartu-table {
+    .stok-table {
         font-size: 14px;
     }
 
-    .kartu-table thead th {
+    .stok-table thead th {
         background-color: #f3f5f7;
+        padding: 14px 12px;
         font-weight: 700;
         white-space: nowrap;
-        padding: 14px 12px;
-        vertical-align: middle;
     }
 
-    .kartu-table tbody td {
+    .stok-table tbody td {
         padding: 13px 12px;
-        vertical-align: middle;
-    }
-
-    .kartu-table .badge {
-        font-size: 12px;
-        font-weight: 500;
-        padding: 7px 12px;
     }
 </style>
 

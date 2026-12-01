@@ -8,10 +8,16 @@ use Illuminate\Validation\ValidationException;
 
 class PenerimaanController extends Controller
 {
-    // menampilkan daftar penerimaan
-    public function index()
+    // Menampilkan daftar penerimaan
+    public function index(Request $request)
     {
-        // Mengambil daftar penerimaan dari View
+        if (
+            !(int) $request->session()->get('iduser') ||
+            (int) $request->session()->get('idrole') !== 1
+        ) {
+            abort(403, 'Akses khusus Admin.');
+        }
+
         $penerimaan = DB::select("
             SELECT *
             FROM v_penerimaan
@@ -23,14 +29,11 @@ class PenerimaanController extends Controller
         ]);
     }
 
-    // menampilkan form tambah penerimaan
+    // Menampilkan form tambah penerimaan
     public function create(Request $request)
     {
-        // Mengambil identitas Admin dari session login
         $iduser = (int) $request->session()->get('iduser');
-        $username = $request->session()->get('username');
 
-        // Memastikan pengguna memiliki role Admin
         if (
             !$iduser ||
             (int) $request->session()->get('idrole') !== 1
@@ -38,37 +41,32 @@ class PenerimaanController extends Controller
             abort(403, 'Akses khusus Admin.');
         }
 
-        // Mengambil pengadaan yang masih aktif
+        // Mengambil pengadaan aktif yang masih memiliki sisa
         $pengadaan = DB::select("
             SELECT *
-            FROM v_pengadaan
-            WHERE status = '1'
-            ORDER BY idpengadaan DESC
-        ");
-
-        // Mengambil barang yang masih aktif
-        $barang = DB::select("
-            SELECT *
-            FROM barang
-            WHERE status = '1'
-            ORDER BY nama ASC
+            FROM v_pengadaan pg
+            WHERE pg.status_label = 'Aktif'
+              AND EXISTS (
+                  SELECT 1
+                  FROM v_sisa_penerimaan sp
+                  WHERE sp.idpengadaan = pg.idpengadaan
+                    AND sp.sisa_terima > 0
+              )
+            ORDER BY pg.idpengadaan DESC
         ");
 
         return view('admin.penerimaan.create', [
             'pengadaan' => $pengadaan,
-            'barang' => $barang,
             'iduser' => $iduser,
-            'username' => $username
+            'username' => $request->session()->get('username')
         ]);
     }
 
-    // menyimpan penerimaan baru
+    // Menyimpan penerimaan beserta detail barang
     public function store(Request $request)
     {
-        // Mengambil ID Admin yang sedang login
         $iduser = (int) $request->session()->get('iduser');
 
-        // Memastikan pengguna memiliki role Admin
         if (
             !$iduser ||
             (int) $request->session()->get('idrole') !== 1
@@ -76,9 +74,7 @@ class PenerimaanController extends Controller
             abort(403, 'Akses khusus Admin.');
         }
 
-        // Validasi input penerimaan
-        // ID petugas tidak lagi diambil dari form
-        $request->validate([
+        $data = $request->validate([
             'idpengadaan' =>
                 'required|integer|exists:pengadaan,idpengadaan',
 
@@ -92,73 +88,95 @@ class PenerimaanController extends Controller
                 'required|integer|min:1',
 
             'detail.*.harga_satuan_terima' =>
-                'required|integer|min:0'
+                'nullable|integer|min:0'
         ]);
 
-        // Menyimpan header dan detail penerimaan
-        // dalam satu transaksi database
-        DB::transaction(function () use ($request, $iduser) {
+        DB::transaction(function () use ($data, $iduser) {
 
-            // mastiin pengadaan yang dipilih masih aktif
-            $hasilPengadaan = DB::select("
+            // Mengunci pengadaan
+            $pengadaan = DB::selectOne("
                 SELECT idpengadaan
                 FROM pengadaan
                 WHERE idpengadaan = ?
-                  AND status = '1'
-            ", [
-                $request->idpengadaan
-            ]);
+                  AND status = 1
+                FOR UPDATE
+            ", [$data['idpengadaan']]);
 
-            if (empty($hasilPengadaan)) {
+            if (!$pengadaan) {
                 throw ValidationException::withMessages([
                     'idpengadaan' =>
-                        'Pengadaan tidak ditemukan atau sudah tidak aktif.'
+                        'Pengadaan tidak ditemukan atau tidak aktif.'
                 ]);
             }
 
-            // mastiin barang yang dipilih berasal dari pengadaan yang dipilih
-            foreach ($request->detail as $item) {
+            $detailValid = [];
 
-                $hasilBarang = DB::select("
-                    SELECT b.idbarang
-                    FROM detail_pengadaan dp
-                    JOIN barang b
-                      ON b.idbarang = dp.idbarang
-                    WHERE dp.idpengadaan = ?
-                      AND dp.idbarang = ?
-                      AND b.status = '1'
-                    LIMIT 1
+            foreach ($data['detail'] as $item) {
+
+                // Mengambil barang dan sisa penerimaan
+                $barang = DB::selectOne("
+                    SELECT
+                        sp.idbarang,
+                        sp.nama_barang,
+                        sp.harga_satuan,
+                        sp.sisa_terima
+                    FROM v_sisa_penerimaan sp
+                    JOIN v_barang b
+                        ON b.`Nomor Barang` = sp.idbarang
+                    WHERE sp.idpengadaan = ?
+                      AND sp.idbarang = ?
+                      AND b.`Status` = 1
                 ", [
-                    $request->idpengadaan,
+                    $data['idpengadaan'],
                     $item['idbarang']
                 ]);
 
-                if (empty($hasilBarang)) {
+                if (!$barang) {
                     throw ValidationException::withMessages([
                         'detail' =>
-                            'Barang penerimaan harus berasal dari pengadaan yang dipilih dan masih aktif.'
+                            'Barang tidak sesuai pengadaan atau tidak aktif.'
                     ]);
                 }
+
+                $sisa = (int) $barang->sisa_terima;
+                $jumlah = (int) $item['jumlah_terima'];
+
+                if ($sisa <= 0 || $jumlah > $sisa) {
+                    throw ValidationException::withMessages([
+                        'detail' =>
+                            'Penerimaan ' . $barang->nama_barang .
+                            ' melebihi sisa pesanan. Sisa: ' .
+                            max(0, $sisa) . '.'
+                    ]);
+                }
+
+                $detailValid[] = [
+                    'idbarang' => (int) $barang->idbarang,
+                    'jumlah_terima' => $jumlah,
+                    'harga_satuan_terima' =>
+                        (int) $barang->harga_satuan
+                ];
             }
 
-            // inii buat header penerimaan melalui SP, detailnya nanti di loop
-            // Urutan parameter:
-            // 1. ID Pengadaan
-            // 2. ID Admin dari session
-
+            // Menyimpan header melalui Stored Procedure
             $hasil = DB::select(
                 'CALL sp_tambah_penerimaan(?, ?)',
                 [
-                    $request->idpengadaan,
+                    $data['idpengadaan'],
                     $iduser
                 ]
             );
 
-            // Mengambil ID penerimaan yang baru dibuat
+            if (!isset($hasil[0]->idpenerimaan)) {
+                throw new \RuntimeException(
+                    'Gagal membuat transaksi penerimaan.'
+                );
+            }
+
             $idpenerimaan = (int) $hasil[0]->idpenerimaan;
 
-            // menyimpan detail penerimaan melalui SP
-            foreach ($request->detail as $item) {
+            // Menyimpan detail melalui Stored Procedure
+            foreach ($detailValid as $item) {
 
                 DB::statement(
                     'CALL sp_tambah_detail_penerimaan(?, ?, ?, ?)',
@@ -169,6 +187,8 @@ class PenerimaanController extends Controller
                         $item['harga_satuan_terima']
                     ]
                 );
+
+                // Trigger trg_stok_masuk mencatat stok masuk
             }
         });
 
@@ -180,12 +200,9 @@ class PenerimaanController extends Controller
             );
     }
 
-    // mengambil detail pengadaan untuk ditampilkan di form penerimaan
-    public function getDetailPengadaan(
-        Request $request,
-        int $id
-    ) {
-        // Memastikan pengguna adalah Admin
+    // Menampilkan form edit penerimaan
+    public function edit(Request $request, int $id)
+    {
         if (
             !(int) $request->session()->get('iduser') ||
             (int) $request->session()->get('idrole') !== 1
@@ -193,10 +210,190 @@ class PenerimaanController extends Controller
             abort(403, 'Akses khusus Admin.');
         }
 
-        // Mengambil detail barang melalui View
+        // Mengambil informasi penerimaan dari VIEW
+        $penerimaan = DB::selectOne("
+            SELECT *
+            FROM v_penerimaan
+            WHERE idpenerimaan = ?
+        ", [$id]);
+
+        if (!$penerimaan) {
+            abort(404, 'Data penerimaan tidak ditemukan.');
+        }
+
+        // Mengambil detail barang untuk diedit
+        $detail = DB::select("
+            SELECT
+                dp.iddetail_penerimaan,
+                dp.idpenerimaan,
+                dp.idbarang,
+                b.nama AS nama_barang,
+                dp.jumlah_terima,
+                dp.harga_satuan_terima
+            FROM detail_penerimaan dp
+            JOIN barang b
+                ON dp.idbarang = b.idbarang
+            WHERE dp.idpenerimaan = ?
+            ORDER BY dp.iddetail_penerimaan ASC
+        ", [$id]);
+
+        return view('admin.penerimaan.edit', [
+            'penerimaan' => $penerimaan,
+            'detail' => $detail
+        ]);
+    }
+
+    // Mengubah jumlah penerimaan
+    public function update(Request $request, int $id)
+    {
+        if (
+            !(int) $request->session()->get('iduser') ||
+            (int) $request->session()->get('idrole') !== 1
+        ) {
+            abort(403, 'Akses khusus Admin.');
+        }
+
+        $data = $request->validate([
+            'iddetail_penerimaan' =>
+                'required|integer|exists:detail_penerimaan,iddetail_penerimaan',
+
+            'jumlah_terima' =>
+                'required|integer|min:1'
+        ]);
+
+        DB::transaction(function () use ($data, $id) {
+
+            // Memastikan penerimaan dan pengadaan asal sesuai
+            $detail = DB::selectOne("
+                SELECT
+                    dp.iddetail_penerimaan,
+                    dp.idpenerimaan,
+                    dp.idbarang,
+                    p.idpengadaan
+                FROM detail_penerimaan dp
+                JOIN penerimaan p
+                    ON dp.idpenerimaan = p.idpenerimaan
+                WHERE dp.iddetail_penerimaan = ?
+                  AND dp.idpenerimaan = ?
+            ", [
+                $data['iddetail_penerimaan'],
+                $id
+            ]);
+
+            if (!$detail) {
+                throw ValidationException::withMessages([
+                    'iddetail_penerimaan' =>
+                        'Barang tidak sesuai dengan penerimaan.'
+                ]);
+            }
+
+            // Mengunci pengadaan untuk koordinasi
+            // dengan proses tambah penerimaan
+            $pengadaan = DB::selectOne("
+                SELECT idpengadaan
+                FROM pengadaan
+                WHERE idpengadaan = ?
+                FOR UPDATE
+            ", [$detail->idpengadaan]);
+
+            if (!$pengadaan) {
+                throw ValidationException::withMessages([
+                    'iddetail_penerimaan' =>
+                        'Pengadaan asal tidak ditemukan.'
+                ]);
+            }
+
+            // Mengunci barang yang stoknya akan disesuaikan
+            $barang = DB::selectOne("
+                SELECT idbarang
+                FROM barang
+                WHERE idbarang = ?
+                FOR UPDATE
+            ", [$detail->idbarang]);
+
+            if (!$barang) {
+                throw ValidationException::withMessages([
+                    'iddetail_penerimaan' =>
+                        'Barang tidak ditemukan.'
+                ]);
+            }
+
+            // Memastikan detail masih sesuai setelah penguncian
+            $detailTerkunci = DB::selectOne("
+                SELECT iddetail_penerimaan
+                FROM detail_penerimaan
+                WHERE iddetail_penerimaan = ?
+                  AND idpenerimaan = ?
+                  AND idbarang = ?
+                FOR UPDATE
+            ", [
+                $data['iddetail_penerimaan'],
+                $id,
+                $detail->idbarang
+            ]);
+
+            if (!$detailTerkunci) {
+                throw ValidationException::withMessages([
+                    'iddetail_penerimaan' =>
+                        'Detail penerimaan telah berubah.'
+                ]);
+            }
+
+            // Memanggil Stored Procedure UPDATE
+            $hasil = DB::select(
+                'CALL sp_update_detail_penerimaan(?, ?)',
+                [
+                    $data['iddetail_penerimaan'],
+                    $data['jumlah_terima']
+                ]
+            );
+
+            if (
+                !isset($hasil[0]->berhasil) ||
+                (int) $hasil[0]->berhasil !== 1
+            ) {
+                throw new \RuntimeException(
+                    'Gagal memperbarui detail penerimaan.'
+                );
+            }
+
+            // BEFORE UPDATE memvalidasi perubahan
+            // AFTER UPDATE mencatat koreksi stok
+        });
+
+        return redirect()
+            ->route('admin.penerimaan.index')
+            ->with(
+                'success',
+                'Jumlah penerimaan berhasil diperbarui.'
+            );
+    }
+
+    // Mengambil detail pengadaan untuk form tambah
+    public function getDetailPengadaan(Request $request, int $id)
+    {
+        if (
+            !(int) $request->session()->get('iduser') ||
+            (int) $request->session()->get('idrole') !== 1
+        ) {
+            abort(403, 'Akses khusus Admin.');
+        }
+
+        // Memastikan pengadaan masih aktif
+        $pengadaan = DB::selectOne("
+            SELECT idpengadaan
+            FROM v_pengadaan
+            WHERE idpengadaan = ?
+              AND status_label = 'Aktif'
+        ", [$id]);
+
+        if (!$pengadaan) {
+            return response()->json([], 404);
+        }
+
         $detail = DB::select("
             SELECT *
-            FROM v_detail_pengadaan
+            FROM v_sisa_penerimaan
             WHERE idpengadaan = ?
             ORDER BY iddetail_pengadaan ASC
         ", [$id]);

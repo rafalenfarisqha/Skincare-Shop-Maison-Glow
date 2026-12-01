@@ -1,74 +1,154 @@
-@extends('layouts.admin')
+@extends('layouts.app')
+
+@section('title', 'Data Penerimaan | Maison Glow')
 
 @section('content')
 
-<div class="container-fluid">
+<style>
+    .penerimaan-page .card {
+        border: none;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
 
-    {{-- Judul halaman --}}
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    .penerimaan-page .card-header {
+        background: #fff;
+        padding: 18px 20px;
+        border-bottom: 1px solid #dee2e6;
+    }
+
+    .penerimaan-page .card-body {
+        padding: 20px;
+    }
+
+    .penerimaan-page .table {
+        font-size: 14px;
+        vertical-align: middle;
+    }
+
+    .penerimaan-page .table thead th {
+        background: #f8f9fa;
+        color: #212529;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .penerimaan-page .table td,
+    .penerimaan-page .table th {
+        padding: 12px 10px;
+    }
+
+    .penerimaan-page .detail-list {
+        margin: 0;
+        padding-left: 18px;
+    }
+
+    .penerimaan-page .detail-list li {
+        margin-bottom: 5px;
+    }
+
+    .penerimaan-page .detail-list li:last-child {
+        margin-bottom: 0;
+    }
+
+    .penerimaan-page .nilai {
+        color: #212529;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    /* Tombol Edit disamakan dengan menu Pengadaan */
+    .penerimaan-page .btn-edit {
+        background-color: #ffc107;
+        border-color: #ffc107;
+        color: #212529;
+        min-width: 58px;
+    }
+
+    .penerimaan-page .btn-edit:hover {
+        background-color: #ffca2c;
+        border-color: #ffc720;
+        color: #212529;
+    }
+</style>
+
+<div class="container-fluid penerimaan-page">
+
+    <div class="d-flex justify-content-between align-items-center mb-4 gap-3 flex-wrap">
+
         <div>
-            <h4 class="fw-bold">Data Penerimaan Barang</h4>
+            <h3 class="fw-bold mb-2">Data Penerimaan</h3>
             <p class="text-muted mb-0">
-                Daftar transaksi penerimaan barang dari vendor
+                Pengelolaan transaksi penerimaan barang Maison Glow
             </p>
         </div>
 
-        {{-- Tombol tambah penerimaan --}}
         <a href="{{ route('admin.penerimaan.create') }}"
            class="btn btn-primary">
             + Tambah Penerimaan
         </a>
+
     </div>
 
-    {{-- Pesan berhasil --}}
-    @if(session('success'))
-        <div class="alert alert-success">
-            {{ session('success') }}
-        </div>
-    @endif
+    @php
+        $daftarPenerimaan = collect($penerimaan)
+            ->groupBy('idpenerimaan');
+    @endphp
 
-    {{-- Pesan error --}}
-    @if(session('error'))
-        <div class="alert alert-danger">
-            {{ session('error') }}
-        </div>
-    @endif
+    <div class="card">
 
-    {{-- Tabel penerimaan --}}
-    <div class="card shadow-sm">
+        <div class="card-header">
+            <h5 class="fw-semibold mb-0">
+                Daftar Penerimaan Barang
+            </h5>
+        </div>
+
         <div class="card-body">
 
             <div class="table-responsive">
 
-                <table class="table table-bordered table-hover align-middle">
+                <table class="table table-bordered align-middle mb-0">
 
-                    <thead class="table-light">
+                    <thead>
                         <tr>
-                            <th>No</th>
                             <th>ID Penerimaan</th>
                             <th>Tanggal</th>
+                            <th>ID Pengadaan</th>
                             <th>Vendor</th>
                             <th>Petugas</th>
-                            <th>Nama Barang</th>
-                            <th>Jumlah Terima</th>
-                            <th>Subtotal</th>
-                            <th>Status</th>
+                            <th>Barang Diterima</th>
+                            <th class="text-center">Jumlah</th>
+                            <th>Total Nilai</th>
+                            <th class="text-center">Aksi</th>
                         </tr>
                     </thead>
 
                     <tbody>
 
-                        @forelse($penerimaan as $item)
+                        @forelse ($daftarPenerimaan as $id => $details)
+
+                            @php
+                                $item = $details->first();
+
+                                $totalJumlah = $details->sum('jumlah_terima');
+
+                                $totalNilai = $details->sum(
+                                    'sub_total_terima'
+                                );
+                            @endphp
 
                             <tr>
-                                <td>{{ $loop->iteration }}</td>
 
-                                <td>
-                                    {{ $item->idpenerimaan }}
+                                <td class="text-center fw-semibold">
+                                    {{ $id }}
                                 </td>
 
-                                <td>
-                                    {{ date('d-m-Y H:i', strtotime($item->created_at)) }}
+                                <td class="text-nowrap">
+                                    {{ \Carbon\Carbon::parse($item->created_at)->format('d/m/Y H:i') }}
+                                </td>
+
+                                <td class="text-center">
+                                    {{ $item->idpengadaan }}
                                 </td>
 
                                 <td>
@@ -80,35 +160,46 @@
                                 </td>
 
                                 <td>
-                                    {{ $item->nama_barang ?? '-' }}
+                                    <ul class="detail-list">
+                                        @foreach ($details as $detail)
+                                            <li>
+                                                {{ $detail->nama_barang }}
+
+                                                <span class="text-muted">
+                                                    ({{ $detail->jumlah_terima }})
+                                                </span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
                                 </td>
 
-                                <td>
-                                    {{ $item->jumlah_terima ?? 0 }}
+                                <td class="text-center">
+                                    {{ number_format(
+                                        $totalJumlah, 0, ',', '.'
+                                    ) }}
                                 </td>
 
-                                <td>
-                                    Rp {{ number_format($item->sub_total_terima ?? 0, 0, ',', '.') }}
+                                <td class="nilai">
+                                    Rp {{ number_format(
+                                        $totalNilai, 0, ',', '.'
+                                    ) }}
                                 </td>
 
-                                <td>
-                                    @if($item->status_penerimaan == 'P')
-                                        <span class="badge bg-warning text-dark">
-                                            Pending
-                                        </span>
-                                    @else
-                                        <span class="badge bg-success">
-                                            {{ $item->status_penerimaan }}
-                                        </span>
-                                    @endif
+                                <td class="text-center">
+                                    <a href="{{ route('admin.penerimaan.edit', $id) }}"
+                                       class="btn btn-warning btn-sm btn-edit">
+                                        Edit
+                                    </a>
                                 </td>
+
                             </tr>
 
                         @empty
 
                             <tr>
-                                <td colspan="9" class="text-center text-muted">
-                                    Belum ada data penerimaan barang.
+                                <td colspan="9"
+                                    class="text-center text-muted py-4">
+                                    Belum ada data penerimaan.
                                 </td>
                             </tr>
 
@@ -121,6 +212,7 @@
             </div>
 
         </div>
+
     </div>
 
 </div>

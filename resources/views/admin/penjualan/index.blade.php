@@ -1,4 +1,6 @@
-@extends('layouts.admin')
+@extends('layouts.app')
+
+@section('title', 'Data Penjualan')
 
 @section('content')
 
@@ -87,7 +89,9 @@
                     <tbody>
                         @forelse ($penjualan as $item)
                             <tr>
-                                <td>{{ $loop->iteration }}</td>
+                                <td>
+                                    {{ $loop->iteration }}
+                                </td>
 
                                 <td class="fw-semibold">
                                     #{{ $item->idpenjualan }}

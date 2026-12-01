@@ -9,15 +9,13 @@ use Symfony\Component\HttpFoundation\Response;
 
 class CheckLogin
 {
-    // ==========================================
-    // MEMERIKSA SESSION LOGIN
-    // ==========================================
+    // memeriksa session login pengguna
     public function handle(
         Request $request,
         Closure $next
     ): Response {
 
-        // Jika belum login, arahkan ke halaman login
+        // memeriksa apakah pengguna sudah login
         if (!$request->session()->has('iduser')) {
             return redirect()
                 ->route('login')
@@ -26,26 +24,52 @@ class CheckLogin
                 ]);
         }
 
-        // Memastikan akun masih ada di database
+        // mengambil akun dan role terbaru dari database
         $hasil = DB::select("
-            SELECT iduser, username, idrole
-            FROM `user`
-            WHERE iduser = ?
+            SELECT
+                u.iduser,
+                u.username,
+                u.idrole,
+                r.nama_role
+            FROM `user` u
+            JOIN role r
+                ON u.idrole = r.idrole
+            WHERE u.iduser = ?
+            LIMIT 1
         ", [$request->session()->get('iduser')]);
 
         $user = $hasil[0] ?? null;
 
+        // memeriksa apakah akun masih ada
         if (!$user) {
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login');
+            return redirect()
+                ->route('login')
+                ->withErrors([
+                    'login' => 'Akun tidak ditemukan. Silakan login kembali.'
+                ]);
         }
 
-        // Memperbarui informasi session
+        // memeriksa apakah role masih diizinkan
+        if (!in_array((int) $user->idrole, [1, 2, 5], true)) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('login')
+                ->withErrors([
+                    'login' => 'Role pengguna tidak memiliki akses.'
+                ]);
+        }
+
+        // memperbarui data session dari database
         $request->session()->put([
+            'iduser' => (int) $user->iduser,
             'username' => $user->username,
-            'idrole' => (int) $user->idrole
+            'idrole' => (int) $user->idrole,
+            'nama_role' => $user->nama_role
         ]);
 
         return $next($request);

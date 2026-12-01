@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 class VendorController extends Controller
 {
-    // Menampilkan data vendor
+    // menampilkan daftar vendor
     public function index()
     {
         $vendor = DB::select("
@@ -21,25 +21,28 @@ class VendorController extends Controller
         ]);
     }
 
-    // Menampilkan form tambah vendor
+
+    // menampilkan form tambah vendor
     public function create()
     {
         return view('admin.vendor.create');
     }
 
-    // Menyimpan vendor baru menggunakan SP
+
+    // menyimpan vendor baru
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'nama_vendor' => 'required|string|max:100',
             'badan_hukum' => 'required|in:P,C'
         ]);
 
+        // menambahkan vendor melalui stored procedure
         DB::statement(
             'CALL sp_tambah_vendor(?, ?)',
             [
-                $request->nama_vendor,
-                $request->badan_hukum
+                $data['nama_vendor'],
+                $data['badan_hukum']
             ]
         );
 
@@ -48,7 +51,8 @@ class VendorController extends Controller
             ->with('success', 'Vendor berhasil ditambahkan.');
     }
 
-    // Menampilkan form edit vendor
+
+    // menampilkan form edit vendor
     public function edit(int $id)
     {
         $vendor = DB::selectOne("
@@ -58,7 +62,7 @@ class VendorController extends Controller
         ", [$id]);
 
         if (!$vendor) {
-            abort(404);
+            abort(404, 'Vendor tidak ditemukan.');
         }
 
         return view('admin.vendor.edit', [
@@ -66,22 +70,35 @@ class VendorController extends Controller
         ]);
     }
 
-    // Memperbarui vendor menggunakan SP
+
+    // memperbarui data vendor
     public function update(Request $request, int $id)
     {
-        $request->validate([
+        $data = $request->validate([
             'nama_vendor' => 'required|string|max:100',
             'badan_hukum' => 'required|in:P,C',
             'status' => 'required|in:0,1'
         ]);
 
+        // memastikan vendor masih tersedia
+        $vendor = DB::selectOne("
+            SELECT `Nomor Vendor`
+            FROM v_vendor
+            WHERE `Nomor Vendor` = ?
+        ", [$id]);
+
+        if (!$vendor) {
+            abort(404, 'Vendor tidak ditemukan.');
+        }
+
+        // memperbarui vendor melalui stored procedure
         DB::statement(
             'CALL sp_update_vendor(?, ?, ?, ?)',
             [
                 $id,
-                $request->nama_vendor,
-                $request->badan_hukum,
-                $request->status
+                $data['nama_vendor'],
+                $data['badan_hukum'],
+                $data['status']
             ]
         );
 
@@ -90,9 +107,39 @@ class VendorController extends Controller
             ->with('success', 'Data vendor berhasil diperbarui.');
     }
 
-    // Menghapus vendor menggunakan SP
+
+    // menghapus vendor
     public function destroy(int $id)
     {
+        // memastikan vendor tersedia
+        $vendor = DB::selectOne("
+            SELECT `Nomor Vendor`
+            FROM v_vendor
+            WHERE `Nomor Vendor` = ?
+        ", [$id]);
+
+        if (!$vendor) {
+            abort(404, 'Vendor tidak ditemukan.');
+        }
+
+        // memeriksa apakah vendor memiliki riwayat pengadaan
+        $pengadaan = DB::selectOne("
+            SELECT COUNT(*) AS total
+            FROM pengadaan
+            WHERE idvendor = ?
+        ", [$id]);
+
+        // vendor yang memiliki riwayat pengadaan tidak boleh dihapus
+        if ($pengadaan->total > 0) {
+            return redirect()
+                ->route('admin.vendor.index')
+                ->with(
+                    'error',
+                    'Vendor tidak dapat dihapus karena sudah memiliki riwayat pengadaan. Silakan nonaktifkan melalui menu Edit.'
+                );
+        }
+
+        // menghapus vendor melalui stored procedure
         DB::statement(
             'CALL sp_hapus_vendor(?)',
             [$id]

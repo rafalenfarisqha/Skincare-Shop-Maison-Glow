@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Auth;
 
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -11,32 +12,40 @@ class LoginController extends Controller
     // menampilkan halaman login
     public function index(Request $request)
     {
-        // Pengguna yang sudah login langsung
-        // diarahkan sesuai role masing-masing
+        // memeriksa session pengguna yang sudah login
         if ($request->session()->has('iduser')) {
 
-            if ($request->session()->get('idrole') == 1) {
-                return redirect()->route('admin.dashboard');
+            $idrole = (int) $request->session()->get('idrole');
+
+            // menghapus session jika role tidak memiliki akses
+            if (!in_array($idrole, [1, 2, 5], true)) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login');
             }
 
-            if ($request->session()->get('idrole') == 2) {
-                return redirect()->route('kasir.dashboard');
-            }
+            // mengarahkan pengguna berdasarkan role
+            return match ($idrole) {
+                1 => redirect()->route('admin.dashboard'),
+                2 => redirect()->route('kasir.dashboard'),
+                5 => redirect()->route('manajer.dashboard')
+            };
         }
 
         return view('auth.login');
     }
 
-    // prosesss login pengguna
+    // memproses login pengguna
     public function login(Request $request)
     {
-        // Validasi input
+        // validasi input
         $request->validate([
             'username' => 'required|string',
             'password' => 'required|string'
         ]);
 
-        // Mengambil akun dan role dari database
+        // mengambil akun dan role dari database
         $hasil = DB::select("
             SELECT
                 u.iduser,
@@ -45,7 +54,7 @@ class LoginController extends Controller
                 u.idrole,
                 r.nama_role
             FROM `user` u
-            JOIN `role` r
+            JOIN role r
                 ON u.idrole = r.idrole
             WHERE u.username = ?
             LIMIT 1
@@ -53,12 +62,11 @@ class LoginController extends Controller
 
         $user = $hasil[0] ?? null;
 
-        // Memeriksa apakah akun ditemukan
-        // dan password cocok dengan hash database
-        if (!$user || !Hash::check(
-            $request->password,
-            $user->password
-        )) {
+        // memeriksa username dan password
+        if (
+            !$user ||
+            !Hash::check($request->password, $user->password)
+        ) {
             return back()
                 ->withErrors([
                     'login' => 'Username atau password salah.'
@@ -66,21 +74,19 @@ class LoginController extends Controller
                 ->onlyInput('username');
         }
 
-        // Sistem saat ini menyediakan halaman
-        // khusus untuk Admin dan Kasir
-        if (!in_array((int) $user->idrole, [1, 2], true)) {
+        // memeriksa role yang diizinkan
+        if (!in_array((int) $user->idrole, [1, 2, 5], true)) {
             return back()
                 ->withErrors([
-                    'login' => 'Role pengguna belum memiliki akses.'
+                    'login' => 'Role pengguna tidak memiliki akses.'
                 ])
                 ->onlyInput('username');
         }
 
-        // Memperbarui ID session setelah login
-        // untuk mencegah session fixation
+        // memperbarui session untuk keamanan
         $request->session()->regenerate();
 
-        // Menyimpan identitas pengguna ke session
+        // menyimpan identitas pengguna
         $request->session()->put([
             'iduser' => (int) $user->iduser,
             'username' => $user->username,
@@ -88,21 +94,22 @@ class LoginController extends Controller
             'nama_role' => $user->nama_role
         ]);
 
-        // Mengarahkan pengguna sesuai role
-        if ((int) $user->idrole === 1) {
-            return redirect()->route('admin.dashboard');
-        }
-
-        return redirect()->route('kasir.dashboard');
+        // mengarahkan pengguna sesuai role
+        return match ((int) $user->idrole) {
+            1 => redirect()->route('admin.dashboard'),
+            2 => redirect()->route('kasir.dashboard'),
+            5 => redirect()->route('manajer.dashboard'),
+            default => abort(403, 'Role tidak memiliki akses.')
+        };
     }
 
-    // logout pengguna
+    // memproses logout
     public function logout(Request $request)
     {
-        // Menghapus seluruh session login
+        // menghapus session pengguna
         $request->session()->invalidate();
 
-        // Membuat token CSRF baru
+        // membuat token csrf baru
         $request->session()->regenerateToken();
 
         return redirect()

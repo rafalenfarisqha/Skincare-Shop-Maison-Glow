@@ -7,10 +7,9 @@ use Illuminate\Support\Facades\DB;
 
 class SatuanController extends Controller
 {
-    // Menampilkan data satuan
+    // menampilkan daftar satuan
     public function index()
     {
-        // Mengambil data dari VIEW v_satuan diurutkan ascending berdasarkan Nomor Satuan
         $satuan = DB::select("
             SELECT *
             FROM v_satuan
@@ -23,26 +22,24 @@ class SatuanController extends Controller
     }
 
 
-    // Menampilkan form tambah satuan
+    // menampilkan form tambah satuan
     public function create()
     {
         return view('admin.satuan.create');
     }
 
 
-    // Menyimpan satuan baru
+    // menyimpan satuan baru
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'nama_satuan' => 'required|string|max:45'
         ]);
 
-        // Memanggil Stored Procedure tambah satuan
+        // menambahkan satuan melalui stored procedure
         DB::statement(
             'CALL sp_tambah_satuan(?)',
-            [
-                $request->nama_satuan
-            ]
+            [$data['nama_satuan']]
         );
 
         return redirect()
@@ -51,10 +48,9 @@ class SatuanController extends Controller
     }
 
 
-    // Menampilkan form edit satuan
+    // menampilkan form edit satuan
     public function edit(int $id)
     {
-        // Mengambil satuan dari VIEW v_satuan
         $satuan = DB::selectOne("
             SELECT *
             FROM v_satuan
@@ -62,7 +58,7 @@ class SatuanController extends Controller
         ", [$id]);
 
         if (!$satuan) {
-            abort(404);
+            abort(404, 'Satuan tidak ditemukan.');
         }
 
         return view('admin.satuan.edit', [
@@ -71,21 +67,32 @@ class SatuanController extends Controller
     }
 
 
-    // Memperbarui data satuan
+    // memperbarui data satuan
     public function update(Request $request, int $id)
     {
-        $request->validate([
+        $data = $request->validate([
             'nama_satuan' => 'required|string|max:45',
             'status' => 'required|in:0,1'
         ]);
 
-        // Memanggil Stored Procedure update satuan
+        // memastikan satuan masih tersedia
+        $satuan = DB::selectOne("
+            SELECT `Nomor Satuan`
+            FROM v_satuan
+            WHERE `Nomor Satuan` = ?
+        ", [$id]);
+
+        if (!$satuan) {
+            abort(404, 'Satuan tidak ditemukan.');
+        }
+
+        // memperbarui satuan melalui stored procedure
         DB::statement(
             'CALL sp_update_satuan(?, ?, ?)',
             [
                 $id,
-                $request->nama_satuan,
-                $request->status
+                $data['nama_satuan'],
+                $data['status']
             ]
         );
 
@@ -95,10 +102,38 @@ class SatuanController extends Controller
     }
 
 
-    // Menghapus data satuan
+    // menghapus satuan
     public function destroy(int $id)
     {
-        // Memanggil Stored Procedure hapus satuan
+        // memastikan satuan tersedia
+        $satuan = DB::selectOne("
+            SELECT `Nomor Satuan`
+            FROM v_satuan
+            WHERE `Nomor Satuan` = ?
+        ", [$id]);
+
+        if (!$satuan) {
+            abort(404, 'Satuan tidak ditemukan.');
+        }
+
+        // memeriksa apakah satuan digunakan oleh barang
+        $barang = DB::selectOne("
+            SELECT COUNT(*) AS total
+            FROM barang
+            WHERE idsatuan = ?
+        ", [$id]);
+
+        // satuan yang digunakan barang tidak boleh dihapus
+        if ($barang->total > 0) {
+            return redirect()
+                ->route('admin.satuan.index')
+                ->with(
+                    'error',
+                    'Satuan tidak dapat dihapus karena masih digunakan oleh barang. Silakan nonaktifkan melalui menu Edit.'
+                );
+        }
+
+        // menghapus satuan melalui stored procedure
         DB::statement(
             'CALL sp_hapus_satuan(?)',
             [$id]
@@ -106,6 +141,6 @@ class SatuanController extends Controller
 
         return redirect()
             ->route('admin.satuan.index')
-            ->with('success', 'Data satuan berhasil dihapus.');
+            ->with('success', 'Satuan berhasil dihapus.');
     }
 }

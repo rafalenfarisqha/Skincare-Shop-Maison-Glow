@@ -1,17 +1,13 @@
-@extends('layouts.kasir')
+@extends('layouts.app')
 
-@section('title', 'Detail Penjualan | Maison Glow')
+@section('title', 'Detail Penjualan')
 
 @section('content')
 
 <div class="container-fluid py-3">
 
-    {{-- ========================================== --}}
     {{-- JUDUL HALAMAN --}}
-    {{-- ========================================== --}}
-    <div class="d-flex justify-content-between
-                align-items-center flex-wrap gap-3 mb-4">
-
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>
             <h3 class="fw-bold mb-2">
                 Detail Penjualan #{{ $penjualan->idpenjualan }}
@@ -26,17 +22,14 @@
            class="btn btn-outline-secondary px-4">
             Kembali
         </a>
-
     </div>
 
-    {{-- ========================================== --}}
     {{-- INFORMASI PENJUALAN --}}
-    {{-- ========================================== --}}
     <div class="card border-0 shadow-sm mb-4">
 
         <div class="card-header bg-white px-4 py-3">
             <h5 class="fw-bold mb-0">
-                Informasi Transaksi
+                Informasi Penjualan
             </h5>
         </div>
 
@@ -45,40 +38,28 @@
             <div class="row g-4">
 
                 <div class="col-md-6">
-                    <p class="text-muted mb-1">
-                        Nomor Penjualan
-                    </p>
-
+                    <p class="text-muted mb-1">ID Penjualan</p>
                     <p class="fw-semibold mb-0">
                         #{{ $penjualan->idpenjualan }}
                     </p>
                 </div>
 
                 <div class="col-md-6">
-                    <p class="text-muted mb-1">
-                        Tanggal Transaksi
-                    </p>
-
+                    <p class="text-muted mb-1">Tanggal Transaksi</p>
                     <p class="fw-semibold mb-0">
                         {{ \Carbon\Carbon::parse($penjualan->created_at)->format('d/m/Y H:i') }}
                     </p>
                 </div>
 
                 <div class="col-md-6">
-                    <p class="text-muted mb-1">
-                        Petugas Kasir
-                    </p>
-
+                    <p class="text-muted mb-1">Petugas Kasir</p>
                     <p class="fw-semibold mb-0">
                         {{ $penjualan->nama_petugas }}
                     </p>
                 </div>
 
                 <div class="col-md-6">
-                    <p class="text-muted mb-1">
-                        Margin Penjualan
-                    </p>
-
+                    <p class="text-muted mb-1">Margin Penjualan</p>
                     <p class="fw-semibold mb-0">
                         {{ number_format($penjualan->persen_margin, 2, ',', '.') }}%
                     </p>
@@ -89,14 +70,12 @@
         </div>
     </div>
 
-    {{-- ========================================== --}}
-    {{-- DETAIL BARANG YANG TERJUAL --}}
-    {{-- ========================================== --}}
+    {{-- BARANG YANG TERJUAL --}}
     <div class="card border-0 shadow-sm mb-4">
 
         <div class="card-header bg-white px-4 py-3">
             <h5 class="fw-bold mb-0">
-                Daftar Barang Terjual
+                Barang yang Terjual
             </h5>
         </div>
 
@@ -104,15 +83,14 @@
 
             <div class="table-responsive">
 
-                <table class="table table-bordered
-                              table-hover align-middle">
+                <table class="table table-bordered align-middle penjualan-table">
 
                     <thead class="table-light">
                         <tr>
                             <th>No</th>
                             <th>Nama Barang</th>
                             <th>Harga Satuan</th>
-                            <th class="text-center">Jumlah</th>
+                            <th>Jumlah</th>
                             <th>Subtotal</th>
                         </tr>
                     </thead>
@@ -120,9 +98,7 @@
                     <tbody>
                         @forelse ($detail as $item)
                             <tr>
-                                <td>
-                                    {{ $loop->iteration }}
-                                </td>
+                                <td>{{ $loop->iteration }}</td>
 
                                 <td class="fw-semibold">
                                     {{ $item->nama_barang }}
@@ -132,7 +108,7 @@
                                     Rp {{ number_format($item->harga_satuan, 0, ',', '.') }}
                                 </td>
 
-                                <td class="text-center">
+                                <td>
                                     {{ $item->jumlah }}
                                 </td>
 
@@ -153,56 +129,51 @@
                 </table>
 
             </div>
+
         </div>
     </div>
 
-    {{-- ========================================== --}}
     {{-- RINGKASAN PENJUALAN --}}
-    {{-- ========================================== --}}
-    <div class="card border-0 shadow-sm mb-4">
+    <div class="card border-0 shadow-sm">
 
         <div class="card-header bg-white px-4 py-3">
             <h5 class="fw-bold mb-0">
-                Ringkasan Pembayaran
+                Ringkasan Penjualan
             </h5>
         </div>
 
         <div class="card-body p-4">
 
-            <div class="row justify-content-end">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="text-muted">
+                    Subtotal
+                </span>
 
-                <div class="col-md-5">
+                <span class="fw-semibold">
+                    Rp {{ number_format($penjualan->subtotal_nilai, 0, ',', '.') }}
+                </span>
+            </div>
 
-                    <div class="d-flex justify-content-between mb-3">
-                        <span>Subtotal Penjualan</span>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="text-muted">
+                    PPN
+                </span>
 
-                        <strong>
-                            Rp {{ number_format($penjualan->subtotal_nilai, 0, ',', '.') }}
-                        </strong>
-                    </div>
+                <span class="fw-semibold">
+                    Rp {{ number_format($penjualan->ppn, 0, ',', '.') }}
+                </span>
+            </div>
 
-                    <div class="d-flex justify-content-between mb-3">
-                        <span>PPN</span>
+            <hr class="my-3">
 
-                        <strong>
-                            Rp {{ number_format($penjualan->ppn, 0, ',', '.') }}
-                        </strong>
-                    </div>
+            <div class="d-flex justify-content-between align-items-center gap-3">
+                <span class="fw-bold">
+                    Total Penjualan
+                </span>
 
-                    <hr>
-
-                    <div class="d-flex justify-content-between
-                                align-items-center">
-
-                        <strong>Total Pembayaran</strong>
-
-                        <h4 class="fw-bold text-primary mb-0">
-                            Rp {{ number_format($penjualan->total_nilai, 0, ',', '.') }}
-                        </h4>
-
-                    </div>
-
-                </div>
+                <h4 class="fw-bold text-primary mb-0 text-nowrap">
+                    Rp {{ number_format($penjualan->total_nilai, 0, ',', '.') }}
+                </h4>
             </div>
 
         </div>
@@ -220,20 +191,19 @@
         border-bottom: 1px solid #e9ecef;
     }
 
-    .table {
+    .penjualan-table {
         font-size: 14px;
     }
 
-    .table thead th {
+    .penjualan-table thead th {
         background-color: #f3f5f7;
-        font-weight: 700;
         padding: 14px 12px;
+        font-weight: 700;
         white-space: nowrap;
     }
 
-    .table tbody td {
+    .penjualan-table tbody td {
         padding: 13px 12px;
-        vertical-align: middle;
     }
 </style>
 

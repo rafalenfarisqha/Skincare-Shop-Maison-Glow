@@ -7,14 +7,21 @@ use Illuminate\Support\Facades\DB;
 
 class KartuStokController extends Controller
 {
-    // menampilkan riwayat kartu stok dengan filter
+    // Menampilkan riwayat kartu stok dengan filter
     public function index(Request $request)
     {
-        // Mengambil daftar barang untuk filter
+        // Hanya Admin yang dapat mengakses Kartu Stok
+        if ((int) $request->session()->get('idrole') !== 1) {
+            abort(403, 'Akses khusus Admin.');
+        }
+
+        // Mengambil daftar barang melalui VIEW
         $barang = DB::select("
-            SELECT idbarang, nama
-            FROM barang
-            ORDER BY nama ASC
+            SELECT
+                `Nomor Barang` AS idbarang,
+                `Nama Barang` AS nama
+            FROM v_barang
+            ORDER BY `Nama Barang` ASC
         ");
 
         // Mengambil nilai filter dari URL
@@ -22,7 +29,7 @@ class KartuStokController extends Controller
         $jenis = $request->query('jenis', '');
         $sumber = $request->query('sumber', '');
 
-        // Query utama menggunakan View
+        // Query utama menggunakan VIEW kartu stok
         $sql = "
             SELECT *
             FROM v_kartu_stok
@@ -34,7 +41,7 @@ class KartuStokController extends Controller
         // Filter berdasarkan barang
         if ($idbarang !== '' && ctype_digit((string) $idbarang)) {
             $sql .= " AND idbarang = ?";
-            $parameter[] = $idbarang;
+            $parameter[] = (int) $idbarang;
         }
 
         // Filter berdasarkan jenis transaksi
@@ -47,18 +54,19 @@ class KartuStokController extends Controller
         if (in_array($sumber, [
             'Penerimaan',
             'Penjualan',
-            'Retur ke Vendor'
+            'Retur ke Vendor',
+            'Koreksi Penerimaan'
         ], true)) {
             $sql .= " AND sumber_transaksi = ?";
             $parameter[] = $sumber;
         }
 
-        // Mengurutkan riwayat dari transaksi terbaru
+        // Menampilkan riwayat terbaru terlebih dahulu
         $sql .= " ORDER BY idkartu_stok DESC";
 
         $kartuStok = DB::select($sql, $parameter);
 
-        // Mengirim data ke halaman Blade
+        // Mengirim data ke Blade
         return view('admin.kartu_stok.index', [
             'kartuStok' => $kartuStok,
             'barang' => $barang,
