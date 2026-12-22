@@ -71,8 +71,7 @@ Route::middleware('login.session')->group(function () {
                 ->except(['show']);
 
             // transaksi pengadaan
-            Route::resource('pengadaan', PengadaanController::class)
-                ->except(['show']);
+            Route::resource('pengadaan', PengadaanController::class);
 
             // transaksi penerimaan
             Route::resource('penerimaan', PenerimaanController::class)

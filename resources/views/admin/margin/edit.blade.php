@@ -54,18 +54,22 @@
                         Status Margin
                     </label>
 
+                    @php
+                        $statusMargin = old('status', $margin->{'Status Margin'});
+                    @endphp
+
                     <select id="status"
                             name="status"
                             class="form-select @error('status') is-invalid @enderror"
                             required>
 
                         <option value="1"
-                            {{ old('status', $margin->{'Status Margin'}) == 'Aktif' || old('status', $margin->{'Status Margin'}) == '1' ? 'selected' : '' }}>
+                            {{ in_array((string) $statusMargin, ['1', 'Aktif'], true) ? 'selected' : '' }}>
                             Aktif
                         </option>
 
                         <option value="0"
-                            {{ old('status', $margin->{'Status Margin'}) == 'Tidak Aktif' || old('status', $margin->{'Status Margin'}) == '0' ? 'selected' : '' }}>
+                            {{ in_array((string) $statusMargin, ['0', 'Tidak Aktif'], true) ? 'selected' : '' }}>
                             Tidak Aktif
                         </option>
 
@@ -76,39 +80,34 @@
                             {{ $message }}
                         </div>
                     @enderror
+
+                    <div class="form-text">
+                        Jika margin ini diaktifkan, margin lain yang
+                        sebelumnya aktif akan otomatis dinonaktifkan.
+                    </div>
                 </div>
 
                 <div class="mb-4">
-                    <label for="iduser" class="form-label fw-semibold">
+                    <label for="user_pengelola"
+                           class="form-label fw-semibold">
                         User Pengelola
                     </label>
 
-                    <select id="iduser"
-                            name="iduser"
-                            class="form-select @error('iduser') is-invalid @enderror"
-                            required>
+                    <input type="text"
+                           id="user_pengelola"
+                           class="form-control"
+                           value="{{ session('username') }}"
+                           readonly>
 
-                        <option value="">-- Pilih User --</option>
-
-                        @foreach ($user as $item)
-                            <option value="{{ $item->{'Nomor User'} }}"
-                                {{ old('iduser', $margin->{'Nomor User'}) == $item->{'Nomor User'} ? 'selected' : '' }}>
-                                {{ $item->{'Username'} }}
-                            </option>
-                        @endforeach
-
-                    </select>
-
-                    @error('iduser')
-                        <div class="invalid-feedback">
-                            {{ $message }}
-                        </div>
-                    @enderror
+                    <div class="form-text">
+                        User pengelola mengikuti akun yang sedang login.
+                    </div>
                 </div>
 
                 <div class="d-flex gap-2">
 
-                    <button type="submit" class="btn btn-primary">
+                    <button type="submit"
+                            class="btn btn-primary">
                         <i class="bi bi-check-circle me-1"></i>
                         Simpan Perubahan
                     </button>

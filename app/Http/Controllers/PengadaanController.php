@@ -8,13 +8,34 @@ use Illuminate\Validation\ValidationException;
 
 class PengadaanController extends Controller
 {
-    // menampilkan daftar pengadaan
     public function index()
     {
         $pengadaan = DB::select("
-            SELECT *
-            FROM v_pengadaan
-            ORDER BY idpengadaan DESC
+            SELECT
+                pg.*,
+                COALESCE(s.total_pesan, 0) AS total_pesan,
+                COALESCE(s.total_diterima, 0) AS total_diterima,
+                COALESCE(s.total_sisa, 0) AS total_sisa,
+                CASE
+                    WHEN COALESCE(s.total_pesan, 0) = 0
+                        THEN 'Belum Diterima'
+                    WHEN COALESCE(s.total_sisa, 0) = 0
+                        THEN 'Selesai'
+                    WHEN COALESCE(s.total_diterima, 0) = 0
+                        THEN 'Belum Diterima'
+                    ELSE 'Diterima Sebagian'
+                END AS progres
+            FROM v_pengadaan pg
+            LEFT JOIN (
+                SELECT
+                    idpengadaan,
+                    SUM(jumlah_pesan) AS total_pesan,
+                    SUM(jumlah_sudah_terima) AS total_diterima,
+                    SUM(sisa_terima) AS total_sisa
+                FROM v_sisa_penerimaan
+                GROUP BY idpengadaan
+            ) s ON s.idpengadaan = pg.idpengadaan
+            ORDER BY pg.idpengadaan DESC
         ");
 
         return view('admin.pengadaan.index', [
@@ -22,8 +43,105 @@ class PengadaanController extends Controller
         ]);
     }
 
+    public function show(int $id)
+    {
+        $pengadaan = DB::selectOne("
+            SELECT *
+            FROM v_pengadaan
+            WHERE idpengadaan = ?
+        ", [$id]);
 
-    // menampilkan form tambah pengadaan
+        if (!$pengadaan) {
+            abort(404, 'Pengadaan tidak ditemukan.');
+        }
+
+        $detail = DB::select("
+            SELECT
+                idbarang,
+                nama_barang,
+                jumlah_pesan,
+                jumlah_sudah_terima,
+                sisa_terima,
+                harga_satuan,
+                sub_total
+            FROM v_sisa_penerimaan
+            WHERE idpengadaan = ?
+            ORDER BY idbarang ASC
+        ", [$id]);
+
+        $ringkasan = DB::selectOne("
+            SELECT
+                COALESCE(SUM(jumlah_pesan), 0) AS total_pesan,
+                COALESCE(SUM(jumlah_sudah_terima), 0) AS total_diterima,
+                COALESCE(SUM(sisa_terima), 0) AS total_sisa
+            FROM v_sisa_penerimaan
+            WHERE idpengadaan = ?
+        ", [$id]);
+
+        $totalPesan = (int) $ringkasan->total_pesan;
+        $totalDiterima = (int) $ringkasan->total_diterima;
+        $totalSisa = (int) $ringkasan->total_sisa;
+
+        $persentase = $totalPesan > 0
+            ? min(100, round($totalDiterima * 100 / $totalPesan, 1))
+            : 0;
+
+        if ($totalPesan === 0 || $totalDiterima === 0) {
+            $progres = 'Belum Diterima';
+        } elseif ($totalSisa === 0) {
+            $progres = 'Selesai';
+        } else {
+            $progres = 'Diterima Sebagian';
+        }
+
+        $dataPenerimaan = DB::select("
+            SELECT
+                idpenerimaan,
+                created_at,
+                username,
+                nama_barang,
+                jumlah_terima
+            FROM v_penerimaan
+            WHERE idpengadaan = ?
+            ORDER BY idpenerimaan DESC, idbarang ASC
+        ", [$id]);
+
+        $riwayat = [];
+
+        foreach ($dataPenerimaan as $item) {
+            $idPenerimaan = (int) $item->idpenerimaan;
+
+            if (!isset($riwayat[$idPenerimaan])) {
+                $riwayat[$idPenerimaan] = [
+                    'idpenerimaan' => $idPenerimaan,
+                    'tanggal' => $item->created_at,
+                    'petugas' => $item->username,
+                    'barang' => [],
+                    'jumlah' => 0
+                ];
+            }
+
+            $riwayat[$idPenerimaan]['barang'][] = [
+                'nama' => $item->nama_barang,
+                'jumlah' => (int) $item->jumlah_terima
+            ];
+
+            $riwayat[$idPenerimaan]['jumlah'] +=
+                (int) $item->jumlah_terima;
+        }
+
+        return view('admin.pengadaan.show', [
+            'pengadaan' => $pengadaan,
+            'detail' => $detail,
+            'riwayat' => $riwayat,
+            'totalPesan' => $totalPesan,
+            'totalDiterima' => $totalDiterima,
+            'totalSisa' => $totalSisa,
+            'persentase' => $persentase,
+            'progres' => $progres
+        ]);
+    }
+
     public function create(Request $request)
     {
         $iduser = (int) $request->session()->get('iduser');
@@ -35,7 +153,6 @@ class PengadaanController extends Controller
             abort(403, 'Akses khusus Admin.');
         }
 
-        // mengambil vendor aktif
         $vendor = DB::select("
             SELECT *
             FROM vendor
@@ -43,7 +160,6 @@ class PengadaanController extends Controller
             ORDER BY nama_vendor ASC
         ");
 
-        // mengambil barang aktif beserta harga beli dari master barang
         $barang = DB::select("
             SELECT
                 vb.*,
@@ -65,8 +181,6 @@ class PengadaanController extends Controller
         ]);
     }
 
-
-    // menyimpan pengadaan baru beserta detail barang
     public function store(Request $request)
     {
         $iduser = (int) $request->session()->get('iduser');
@@ -78,20 +192,15 @@ class PengadaanController extends Controller
             abort(403, 'Akses khusus Admin.');
         }
 
-        // validasi data pengadaan
         $data = $request->validate([
             'idvendor' => 'required|integer|exists:vendor,idvendor',
-
             'detail_barang' => 'required|array|min:1',
-
             'detail_barang.*.idbarang' =>
                 'required|integer|distinct|exists:barang,idbarang',
-
             'detail_barang.*.jumlah' =>
                 'required|integer|min:1'
         ]);
 
-        // mengambil tarif ppn dari konfigurasi
         $persen_ppn = config('maison.ppn_rate', 11);
 
         DB::transaction(function () use (
@@ -99,8 +208,6 @@ class PengadaanController extends Controller
             $iduser,
             $persen_ppn
         ) {
-
-            // memastikan vendor masih aktif
             $vendor = DB::selectOne("
                 SELECT idvendor
                 FROM vendor
@@ -115,9 +222,7 @@ class PengadaanController extends Controller
                 ]);
             }
 
-            // mengunci dan memastikan barang masih aktif
             foreach ($data['detail_barang'] as $detail) {
-
                 $barang = DB::selectOne("
                     SELECT idbarang
                     FROM barang
@@ -134,7 +239,6 @@ class PengadaanController extends Controller
                 }
             }
 
-            // menyimpan header pengadaan melalui stored procedure
             $hasil = DB::select(
                 'CALL sp_tambah_pengadaan(?, ?)',
                 [
@@ -143,7 +247,6 @@ class PengadaanController extends Controller
                 ]
             );
 
-            // memeriksa ID pengadaan yang baru dibuat
             if (!isset($hasil[0]->idpengadaan)) {
                 throw ValidationException::withMessages([
                     'detail_barang' =>
@@ -153,9 +256,7 @@ class PengadaanController extends Controller
 
             $idpengadaan = (int) $hasil[0]->idpengadaan;
 
-            // menyimpan detail pengadaan melalui stored procedure
             foreach ($data['detail_barang'] as $detail) {
-
                 $hasilDetail = DB::select(
                     'CALL sp_tambah_detail_pengadaan(?, ?, ?, ?)',
                     [
@@ -166,11 +267,9 @@ class PengadaanController extends Controller
                     ]
                 );
 
-                // membaca status dari stored procedure
                 $status = $hasilDetail[0]->status ?? null;
 
                 switch ($status) {
-
                     case 'BERHASIL':
                         break;
 
@@ -206,11 +305,8 @@ class PengadaanController extends Controller
             ->with('success', 'Data pengadaan berhasil ditambahkan.');
     }
 
-
-    // menampilkan form edit pengadaan
     public function edit(int $id)
     {
-        // mengambil pengadaan dari view
         $pengadaan = DB::selectOne("
             SELECT *
             FROM v_pengadaan
@@ -221,7 +317,6 @@ class PengadaanController extends Controller
             abort(404, 'Data pengadaan tidak ditemukan.');
         }
 
-        // memeriksa riwayat penerimaan
         $penerimaan = DB::selectOne("
             SELECT COUNT(*) AS total
             FROM penerimaan
@@ -237,7 +332,6 @@ class PengadaanController extends Controller
                 );
         }
 
-        // mengambil vendor aktif dan vendor yang sedang digunakan
         $vendor = DB::select("
             SELECT *
             FROM vendor
@@ -246,7 +340,6 @@ class PengadaanController extends Controller
             ORDER BY nama_vendor ASC
         ", [$pengadaan->idvendor]);
 
-        // mengambil ringkasan dari view pengadaan
         $ringkasan = DB::selectOne("
             SELECT
                 subtotal_nilai,
@@ -264,8 +357,6 @@ class PengadaanController extends Controller
         ]);
     }
 
-
-    // memperbarui informasi pengadaan
     public function update(Request $request, int $id)
     {
         $data = $request->validate([
@@ -273,7 +364,6 @@ class PengadaanController extends Controller
             'idvendor' => 'required|integer|exists:vendor,idvendor'
         ]);
 
-        // memastikan pengadaan tersedia
         $pengadaan = DB::selectOne("
             SELECT *
             FROM v_pengadaan
@@ -284,7 +374,6 @@ class PengadaanController extends Controller
             abort(404, 'Data pengadaan tidak ditemukan.');
         }
 
-        // pengadaan yang sudah diterima tidak boleh diubah
         $penerimaan = DB::selectOne("
             SELECT COUNT(*) AS total
             FROM penerimaan
@@ -300,7 +389,6 @@ class PengadaanController extends Controller
                 );
         }
 
-        // memastikan vendor aktif atau vendor lama tetap digunakan
         $vendor = DB::selectOne("
             SELECT idvendor
             FROM vendor
@@ -320,7 +408,6 @@ class PengadaanController extends Controller
             ]);
         }
 
-        // mengambil ID petugas asli untuk dipertahankan
         $petugas = DB::selectOne("
             SELECT iduser
             FROM pengadaan
@@ -331,7 +418,6 @@ class PengadaanController extends Controller
             abort(404, 'Data pengadaan tidak ditemukan.');
         }
 
-        // memperbarui pengadaan melalui stored procedure
         DB::statement(
             'CALL sp_update_pengadaan(?, ?, ?, ?)',
             [
@@ -347,11 +433,8 @@ class PengadaanController extends Controller
             ->with('success', 'Data pengadaan berhasil diperbarui.');
     }
 
-
-    // menghapus pengadaan
     public function destroy(int $id)
     {
-        // memastikan pengadaan tersedia
         $pengadaan = DB::selectOne("
             SELECT idpengadaan
             FROM v_pengadaan
@@ -362,14 +445,12 @@ class PengadaanController extends Controller
             abort(404, 'Data pengadaan tidak ditemukan.');
         }
 
-        // memeriksa apakah pengadaan memiliki penerimaan
         $penerimaan = DB::selectOne("
             SELECT COUNT(*) AS total
             FROM penerimaan
             WHERE idpengadaan = ?
         ", [$id]);
 
-        // pengadaan yang memiliki penerimaan tidak boleh dihapus
         if ($penerimaan->total > 0) {
             return redirect()
                 ->route('admin.pengadaan.index')
@@ -379,14 +460,11 @@ class PengadaanController extends Controller
                 );
         }
 
-        // menghapus pengadaan melalui stored procedure
         DB::transaction(function () use ($id) {
-
             DB::statement(
                 'CALL sp_hapus_pengadaan(?)',
                 [$id]
             );
-
         });
 
         return redirect()

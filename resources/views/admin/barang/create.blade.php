@@ -161,28 +161,37 @@
 
                 </div>
 
-                <!-- INFORMASI HARGA JUAL -->
+                <!-- HARGA BELI -->
                 <div class="mb-4">
 
-                    <label class="form-label">
-                        Harga Jual
+                    <label for="harga" class="form-label">
+                        Harga Beli
                     </label>
 
                     <div class="input-group">
 
                         <span class="input-group-text">Rp</span>
 
-                        <input type="text"
-                               class="form-control harga-info"
-                               value="Ditentukan otomatis oleh sistem"
-                               readonly>
+                        <input type="number"
+                            name="harga"
+                            id="harga"
+                            class="form-control @error('harga') is-invalid @enderror"
+                            value="{{ old('harga') }}"
+                            min="0"
+                            step="1"
+                            required>
+
+                        @error('harga')
+                            <div class="invalid-feedback">
+                                {{ $message }}
+                            </div>
+                        @enderror
 
                     </div>
 
-                    <div class="info-harga">
-                        Harga jual akan dihitung berdasarkan harga beli terakhir
-                        dari penerimaan barang dan persentase margin penjualan aktif.
-                        Harga belum tersedia sebelum barang memiliki penerimaan.
+                    <div class="form-text">
+                        Masukkan harga beli barang dari vendor.
+                        Harga ini digunakan sebagai acuan transaksi pengadaan.
                     </div>
 
                 </div>

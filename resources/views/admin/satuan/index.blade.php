@@ -4,134 +4,192 @@
 
 @section('content')
 
-<!-- HEADER HALAMAN -->
 <div class="d-flex justify-content-between align-items-center mb-4">
 
-    <div>
-        <h3 class="fw-bold">Data Satuan</h3>
+    <h3 class="fw-bold mb-0">Data Satuan</h3>
 
-        <p class="text-muted mb-0">
-            Pengelolaan satuan produk Maison Glow
-        </p>
-    </div>
-
-    <div>
-        <a href="{{ route('admin.satuan.create') }}" class="btn btn-primary">
-            + Tambah Satuan
-        </a>
-    </div>
+    <a href="{{ route('admin.satuan.create') }}"
+       class="btn btn-primary">
+        + Tambah Satuan
+    </a>
 
 </div>
 
-<!-- NOTIFIKASI BERHASIL -->
 @if(session('success'))
-    <div class="alert alert-success alert-dismissible fade show"
-         role="alert">
-
+    <div class="alert alert-success alert-dismissible fade show">
         {{ session('success') }}
 
         <button type="button"
                 class="btn-close"
-                data-bs-dismiss="alert"
-                aria-label="Close">
+                data-bs-dismiss="alert">
         </button>
-
     </div>
 @endif
 
-<!-- TABEL SATUAN -->
+@if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show">
+        {{ session('error') }}
+
+        <button type="button"
+                class="btn-close"
+                data-bs-dismiss="alert">
+        </button>
+    </div>
+@endif
+
+@if($errors->any())
+    <div class="alert alert-danger">
+        <strong>Periksa kembali input Anda:</strong>
+
+        <ul class="mb-0 mt-2">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
 <div class="card shadow-sm border-0">
 
-    <div class="card-header bg-white py-3">
+    <div class="card-header bg-white py-3 px-4">
 
-        <h5 class="mb-0 fw-bold">
-            Daftar Satuan
-        </h5>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+
+            <h5 class="mb-0 fw-bold">
+                Daftar Satuan
+            </h5>
+
+            <form action="{{ route('admin.satuan.index') }}"
+                  method="GET"
+                  class="d-flex align-items-center gap-2 mb-0">
+
+                <label for="status" class="mb-0">
+                    Status:
+                </label>
+
+                <select name="status"
+                        id="status"
+                        class="form-select form-select-sm"
+                        style="width: 180px;"
+                        onchange="this.form.submit()">
+
+                    <option value="semua"
+                        {{ $status === 'semua' ? 'selected' : '' }}>
+                        Semua Satuan
+                    </option>
+
+                    <option value="1"
+                        {{ $status === '1' ? 'selected' : '' }}>
+                        Aktif
+                    </option>
+
+                    <option value="0"
+                        {{ $status === '0' ? 'selected' : '' }}>
+                        Tidak Aktif
+                    </option>
+
+                </select>
+
+            </form>
+
+        </div>
 
     </div>
 
-    <div class="card-body">
+    <div class="card-body p-4">
 
         <div class="table-responsive">
 
-            <table class="table table-bordered table-hover align-middle">
+            <table class="table table-bordered table-hover align-middle mb-0">
 
                 <thead class="table-light">
-
                     <tr>
-                        <th>Nomor Satuan</th>
+                        <th class="text-center">Nomor Satuan</th>
                         <th>Nama Satuan</th>
-                        <th>Status Satuan</th>
-                        <th>Aksi</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-center">Aksi</th>
                     </tr>
-
                 </thead>
 
                 <tbody>
 
-                    @forelse ($satuan as $item)
+                    @forelse($satuan as $item)
 
-                    <tr>
+                        <tr>
 
-                        <td>
-                            {{ $item->{'Nomor Satuan'} }}
-                        </td>
+                            <td class="text-center">
+                                {{ $item->{'Nomor Satuan'} }}
+                            </td>
 
-                        <td class="fw-semibold">
-                            {{ $item->{'Nama Satuan'} }}
-                        </td>
+                            <td class="fw-semibold">
+                                {{ $item->{'Nama Satuan'} }}
+                            </td>
 
-                        <td>
+                            <td class="text-center">
 
-                            @if ($item->{'Status Satuan'} == 'Aktif')
+                                @if($item->{'Status Satuan'} == 'Aktif')
 
-                                <span class="badge bg-success">
-                                    Aktif
-                                </span>
+                                    <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-3 py-2">
+                                        Aktif
+                                    </span>
 
-                            @else
+                                @else
 
-                                <span class="badge bg-secondary">
-                                    Tidak Aktif
-                                </span>
+                                    <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis px-3 py-2">
+                                        Tidak Aktif
+                                    </span>
 
-                            @endif
+                                @endif
 
-                        </td>
+                            </td>
 
-                        <td>
-                            <!-- Tombol Edit -->
-                            <a href="{{ route('admin.satuan.edit', $item->{'Nomor Satuan'}) }}"
-                            class="btn btn-warning btn-sm">
-                                Edit
-                            </a>
+                            <td>
 
-                            <!-- Tombol Hapus -->
-                            <form action="{{ route('admin.satuan.destroy', $item->{'Nomor Satuan'}) }}"
-                                method="POST"
-                                class="d-inline"
-                                onsubmit="return confirm('Yakin ingin menghapus satuan ini?')">
+                                <div class="d-flex justify-content-center gap-2">
 
-                                @csrf
-                                @method('DELETE')
+                                    <a href="{{ route('admin.satuan.edit', $item->{'Nomor Satuan'}) }}"
+                                       class="btn btn-warning btn-sm"
+                                       style="min-width: 65px;">
+                                        Edit
+                                    </a>
 
-                                <button type="submit" class="btn btn-danger btn-sm">
-                                    Hapus
-                                </button>
-                            </form>
-                        </td>
+                                    <form action="{{ route('admin.satuan.destroy', $item->{'Nomor Satuan'}) }}"
+                                          method="POST"
+                                          onsubmit="return confirm('Yakin ingin menghapus satuan ini?')">
 
-                    </tr>
+                                        @csrf
+                                        @method('DELETE')
+
+                                        <button type="submit"
+                                                class="btn btn-danger btn-sm"
+                                                style="min-width: 65px;">
+                                            Hapus
+                                        </button>
+
+                                    </form>
+
+                                </div>
+
+                            </td>
+
+                        </tr>
 
                     @empty
 
-                    <tr>
+                        <tr>
+                            <td colspan="4"
+                                class="text-center text-muted py-4">
 
-                        <td colspan="4" class="text-center text-muted">
-                            Belum ada data satuan.
-                        </td>
+                                @if($status === '1')
+                                    Tidak ada satuan aktif.
+                                @elseif($status === '0')
+                                    Tidak ada satuan tidak aktif.
+                                @else
+                                    Belum ada data satuan.
+                                @endif
 
-                    </tr>
+                            </td>
+                        </tr>
 
                     @endforelse
 

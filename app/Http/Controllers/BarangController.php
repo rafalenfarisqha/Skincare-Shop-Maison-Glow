@@ -9,25 +9,37 @@ use Illuminate\Database\QueryException;
 
 class BarangController extends Controller
 {
-    // menampilkan daftar barang
-    public function index()
+    public function index(Request $request)
     {
-        $barang = DB::select("
-            SELECT *
-            FROM v_barang
-            ORDER BY `Nomor Barang` ASC
-        ");
+        $status = $request->query('status', 'semua');
+
+        if (!in_array($status, ['semua', '1', '0'], true)) {
+            $status = 'semua';
+        }
+
+        if ($status === 'semua') {
+            $barang = DB::select("
+                SELECT *
+                FROM v_barang
+                ORDER BY `Nomor Barang` ASC
+            ");
+        } else {
+            $barang = DB::select("
+                SELECT *
+                FROM v_barang
+                WHERE `Status` = ?
+                ORDER BY `Nomor Barang` ASC
+            ", [(int) $status]);
+        }
 
         return view('admin.barang.index', [
-            'barang' => $barang
+            'barang' => $barang,
+            'status' => $status
         ]);
     }
 
-
-    // menampilkan form tambah barang
     public function create()
     {
-        // mengambil satuan yang aktif
         $satuan = DB::select("
             SELECT *
             FROM v_satuan
@@ -40,8 +52,6 @@ class BarangController extends Controller
         ]);
     }
 
-
-    // menyimpan barang baru
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -51,7 +61,6 @@ class BarangController extends Controller
             'idsatuan' => 'required|integer'
         ]);
 
-        // memeriksa satuan aktif
         $satuan = DB::selectOne("
             SELECT `Nomor Satuan`
             FROM v_satuan
@@ -65,24 +74,21 @@ class BarangController extends Controller
             ]);
         }
 
-        // menambahkan barang melalui stored procedure
-        DB::statement(
-            'CALL sp_tambah_barang(?, ?, ?, ?)',
-            [
-                $data['jenis'],
-                $data['nama'],
-                $data['harga'],
-                $data['idsatuan']
-            ]
-        );
+        DB::insert("
+            INSERT INTO barang (jenis, nama, harga, status, idsatuan)
+            VALUES (?, ?, ?, 1, ?)
+        ", [
+            $data['jenis'],
+            $data['nama'],
+            $data['harga'],
+            $data['idsatuan']
+        ]);
 
         return redirect()
             ->route('admin.barang.index')
             ->with('success', 'Barang berhasil ditambahkan.');
     }
 
-
-    // menampilkan form edit barang
     public function edit(int $id)
     {
         $barang = DB::selectOne("
@@ -95,20 +101,14 @@ class BarangController extends Controller
             abort(404, 'Barang tidak ditemukan.');
         }
 
-        // mengambil harga beli dari master barang
         $hargaBeli = DB::selectOne("
             SELECT harga
             FROM barang
             WHERE idbarang = ?
         ", [$id]);
 
-        if (!$hargaBeli) {
-            abort(404, 'Data harga barang tidak ditemukan.');
-        }
-
         $barang->harga_beli = $hargaBeli->harga;
 
-        // mengambil satuan aktif dan satuan milik barang
         $satuan = DB::select("
             SELECT *
             FROM v_satuan
@@ -123,8 +123,6 @@ class BarangController extends Controller
         ]);
     }
 
-
-    // memperbarui data barang
     public function update(Request $request, int $id)
     {
         $data = $request->validate([
@@ -135,11 +133,8 @@ class BarangController extends Controller
             'idsatuan' => 'required|integer'
         ]);
 
-        // memastikan barang masih ada
         $barang = DB::selectOne("
-            SELECT
-                `Nomor Barang`,
-                `Nomor Satuan`
+            SELECT `Nomor Barang`, `Nomor Satuan`
             FROM v_barang
             WHERE `Nomor Barang` = ?
         ", [$id]);
@@ -148,11 +143,8 @@ class BarangController extends Controller
             abort(404, 'Barang tidak ditemukan.');
         }
 
-        // memeriksa satuan yang dipilih
         $satuan = DB::selectOne("
-            SELECT
-                `Nomor Satuan`,
-                `Status Satuan`
+            SELECT `Nomor Satuan`, `Status Satuan`
             FROM v_satuan
             WHERE `Nomor Satuan` = ?
         ", [$data['idsatuan']]);
@@ -161,8 +153,7 @@ class BarangController extends Controller
             !$satuan ||
             (
                 $satuan->{'Status Satuan'} !== 'Aktif' &&
-                (int) $data['idsatuan'] !==
-                (int) $barang->{'Nomor Satuan'}
+                (int) $data['idsatuan'] !== (int) $barang->{'Nomor Satuan'}
             )
         ) {
             throw ValidationException::withMessages([
@@ -170,100 +161,78 @@ class BarangController extends Controller
             ]);
         }
 
-        // memperbarui barang melalui stored procedure
-        DB::statement(
-            'CALL sp_update_barang(?, ?, ?, ?, ?, ?)',
-            [
-                $id,
-                $data['jenis'],
-                $data['nama'],
-                $data['harga'],
-                $data['status'],
-                $data['idsatuan']
-            ]
-        );
+        DB::update("
+            UPDATE barang
+            SET jenis = ?,
+                nama = ?,
+                harga = ?,
+                status = ?,
+                idsatuan = ?
+            WHERE idbarang = ?
+        ", [
+            $data['jenis'],
+            $data['nama'],
+            $data['harga'],
+            $data['status'],
+            $data['idsatuan'],
+            $id
+        ]);
 
         return redirect()
             ->route('admin.barang.index')
             ->with('success', 'Data barang berhasil diperbarui.');
     }
 
-
-    // menghapus data barang
     public function destroy(int $id)
     {
-        // memeriksa apakah barang tersedia
         $barang = DB::selectOne("
-            SELECT `Nomor Barang`
-            FROM v_barang
-            WHERE `Nomor Barang` = ?
+            SELECT idbarang
+            FROM barang
+            WHERE idbarang = ?
         ", [$id]);
 
         if (!$barang) {
             abort(404, 'Barang tidak ditemukan.');
         }
 
-        // memeriksa riwayat transaksi barang
         $riwayat = DB::selectOne("
             SELECT
-                (
-                    SELECT COUNT(*)
-                    FROM detail_pengadaan
-                    WHERE idbarang = ?
-                ) +
-                (
-                    SELECT COUNT(*)
-                    FROM detail_penerimaan
-                    WHERE idbarang = ?
-                ) +
-                (
-                    SELECT COUNT(*)
-                    FROM detail_penjualan
-                    WHERE idbarang = ?
-                ) +
-                (
-                    SELECT COUNT(*)
-                    FROM kartu_stok
-                    WHERE idbarang = ?
-                ) AS total
+                (SELECT COUNT(*) FROM detail_pengadaan WHERE idbarang = ?) +
+                (SELECT COUNT(*) FROM detail_penerimaan WHERE idbarang = ?) +
+                (SELECT COUNT(*) FROM detail_penjualan WHERE idbarang = ?) +
+                (SELECT COUNT(*) FROM kartu_stok WHERE idbarang = ?)
+                AS total
         ", [$id, $id, $id, $id]);
 
-        // menolak penghapusan barang yang pernah digunakan
         if ($riwayat->total > 0) {
             return redirect()
                 ->route('admin.barang.index')
-                ->with(
-                    'error',
-                    'Barang tidak dapat dihapus karena sudah memiliki riwayat transaksi. Silakan nonaktifkan melalui menu Edit.'
-                );
+                ->with('error', 'Barang tidak dapat dihapus karena sudah memiliki riwayat transaksi. Silakan nonaktifkan barang melalui menu Edit.');
         }
 
         try {
-            // menghapus barang melalui stored procedure
-            DB::statement(
-                'CALL sp_hapus_barang(?)',
-                [$id]
-            );
+            $deleted = DB::delete("
+                DELETE FROM barang
+                WHERE idbarang = ?
+            ", [$id]);
 
-            return redirect()
-                ->route('admin.barang.index')
-                ->with('success', 'Barang berhasil dihapus.');
-
-        } catch (QueryException $e) {
-
-            // menangani penolakan dari stored procedure
-            if (
-                str_contains($e->getMessage(), 'BARANG_DIGUNAKAN')
-            ) {
+            if ($deleted === 0) {
                 return redirect()
                     ->route('admin.barang.index')
-                    ->with(
-                        'error',
-                        'Barang tidak dapat dihapus karena sudah memiliki riwayat transaksi. Silakan nonaktifkan melalui menu Edit.'
-                    );
+                    ->with('error', 'Barang tidak ditemukan.');
+            }
+        } catch (QueryException $e) {
+            if (in_array((string) $e->getCode(), ['23000', '23503'], true)) {
+                return redirect()
+                    ->route('admin.barang.index')
+                    ->with('error', 'Barang tidak dapat dihapus karena masih digunakan oleh data lain. Silakan nonaktifkan barang.');
             }
 
             throw $e;
         }
+
+        return redirect()
+            ->route('admin.barang.index')
+            ->with('success', 'Barang berhasil dihapus.');
     }
 }

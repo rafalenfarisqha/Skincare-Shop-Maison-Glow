@@ -258,12 +258,11 @@ class PenerimaanController extends Controller
                 'required|integer|exists:detail_penerimaan,iddetail_penerimaan',
 
             'jumlah_terima' =>
-                'required|integer|min:1'
+                'required|integer|min:1|max:2147483647'
         ]);
 
         DB::transaction(function () use ($data, $id) {
 
-            // Memastikan penerimaan dan pengadaan asal sesuai
             $detail = DB::selectOne("
                 SELECT
                     dp.iddetail_penerimaan,
@@ -274,7 +273,7 @@ class PenerimaanController extends Controller
                 JOIN penerimaan p
                     ON dp.idpenerimaan = p.idpenerimaan
                 WHERE dp.iddetail_penerimaan = ?
-                  AND dp.idpenerimaan = ?
+                AND dp.idpenerimaan = ?
             ", [
                 $data['iddetail_penerimaan'],
                 $id
@@ -287,8 +286,7 @@ class PenerimaanController extends Controller
                 ]);
             }
 
-            // Mengunci pengadaan untuk koordinasi
-            // dengan proses tambah penerimaan
+            // Mengunci pengadaan asal
             $pengadaan = DB::selectOne("
                 SELECT idpengadaan
                 FROM pengadaan
@@ -303,28 +301,29 @@ class PenerimaanController extends Controller
                 ]);
             }
 
-            // Mengunci barang yang stoknya akan disesuaikan
-            $barang = DB::selectOne("
-                SELECT idbarang
-                FROM barang
-                WHERE idbarang = ?
+            // Mengunci penerimaan
+            $penerimaan = DB::selectOne("
+                SELECT idpenerimaan
+                FROM penerimaan
+                WHERE idpenerimaan = ?
+                AND idpengadaan = ?
                 FOR UPDATE
-            ", [$detail->idbarang]);
+            ", [$id, $detail->idpengadaan]);
 
-            if (!$barang) {
+            if (!$penerimaan) {
                 throw ValidationException::withMessages([
                     'iddetail_penerimaan' =>
-                        'Barang tidak ditemukan.'
+                        'Penerimaan tidak ditemukan.'
                 ]);
             }
 
-            // Memastikan detail masih sesuai setelah penguncian
+            // Mengunci detail penerimaan
             $detailTerkunci = DB::selectOne("
                 SELECT iddetail_penerimaan
                 FROM detail_penerimaan
                 WHERE iddetail_penerimaan = ?
-                  AND idpenerimaan = ?
-                  AND idbarang = ?
+                AND idpenerimaan = ?
+                AND idbarang = ?
                 FOR UPDATE
             ", [
                 $data['iddetail_penerimaan'],
@@ -339,7 +338,22 @@ class PenerimaanController extends Controller
                 ]);
             }
 
-            // Memanggil Stored Procedure UPDATE
+            // Mengunci barang
+            $barang = DB::selectOne("
+                SELECT idbarang
+                FROM barang
+                WHERE idbarang = ?
+                FOR UPDATE
+            ", [$detail->idbarang]);
+
+            if (!$barang) {
+                throw ValidationException::withMessages([
+                    'iddetail_penerimaan' =>
+                        'Barang tidak ditemukan.'
+                ]);
+            }
+
+            // Memanggil Stored Procedure
             $hasil = DB::select(
                 'CALL sp_update_detail_penerimaan(?, ?)',
                 [
@@ -348,17 +362,38 @@ class PenerimaanController extends Controller
                 ]
             );
 
+            $status = $hasil[0]->status ?? 'GAGAL';
+
             if (
                 !isset($hasil[0]->berhasil) ||
                 (int) $hasil[0]->berhasil !== 1
             ) {
-                throw new \RuntimeException(
-                    'Gagal memperbarui detail penerimaan.'
-                );
+                $pesan = match ($status) {
+                    'JUMLAH_TIDAK_VALID' =>
+                        'Jumlah penerimaan minimal 1.',
+
+                    'DETAIL_TIDAK_DITEMUKAN' =>
+                        'Detail penerimaan tidak ditemukan.',
+
+                    'MELEBIHI_JUMLAH_PESANAN' =>
+                        'Jumlah penerimaan melebihi jumlah pesanan.',
+
+                    'BARANG_SUDAH_DIRETUR' =>
+                        'Jumlah penerimaan tidak boleh kurang dari jumlah barang yang sudah diretur.',
+
+                    'STOK_TIDAK_CUKUP' =>
+                        'Stok barang tidak mencukupi untuk koreksi penerimaan.',
+
+                    default =>
+                        'Gagal memperbarui detail penerimaan.'
+                };
+
+                throw ValidationException::withMessages([
+                    'jumlah_terima' => $pesan
+                ]);
             }
 
-            // BEFORE UPDATE memvalidasi perubahan
-            // AFTER UPDATE mencatat koreksi stok
+            // Trigger otomatis mencatat koreksi stok
         });
 
         return redirect()
@@ -368,7 +403,7 @@ class PenerimaanController extends Controller
                 'Jumlah penerimaan berhasil diperbarui.'
             );
     }
-
+    
     // Mengambil detail pengadaan untuk form tambah
     public function getDetailPengadaan(Request $request, int $id)
     {

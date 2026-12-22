@@ -4,51 +4,64 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\QueryException;
 
 class SatuanController extends Controller
 {
-    // menampilkan daftar satuan
-    public function index()
+    public function index(Request $request)
     {
-        $satuan = DB::select("
-            SELECT *
-            FROM v_satuan
-            ORDER BY `Nomor Satuan` ASC
-        ");
+        $status = $request->query('status', 'semua');
+
+        if (!in_array($status, ['semua', '1', '0'], true)) {
+            $status = 'semua';
+        }
+
+        if ($status === 'semua') {
+            $satuan = DB::select("
+                SELECT *
+                FROM v_satuan
+                ORDER BY `Nomor Satuan` ASC
+            ");
+        } else {
+            $satuan = DB::select("
+                SELECT vs.*
+                FROM v_satuan vs
+                JOIN satuan s
+                    ON vs.`Nomor Satuan` = s.idsatuan
+                WHERE s.status = ?
+                ORDER BY vs.`Nomor Satuan` ASC
+            ", [$status]);
+        }
 
         return view('admin.satuan.index', [
-            'satuan' => $satuan
+            'satuan' => $satuan,
+            'status' => $status
         ]);
     }
 
-
-    // menampilkan form tambah satuan
     public function create()
     {
         return view('admin.satuan.create');
     }
 
-
-    // menyimpan satuan baru
     public function store(Request $request)
     {
         $data = $request->validate([
             'nama_satuan' => 'required|string|max:45'
         ]);
 
-        // menambahkan satuan melalui stored procedure
-        DB::statement(
-            'CALL sp_tambah_satuan(?)',
-            [$data['nama_satuan']]
-        );
+        DB::insert("
+            INSERT INTO satuan (nama_satuan, status)
+            VALUES (?, 1)
+        ", [
+            $data['nama_satuan']
+        ]);
 
         return redirect()
             ->route('admin.satuan.index')
             ->with('success', 'Satuan berhasil ditambahkan.');
     }
 
-
-    // menampilkan form edit satuan
     public function edit(int $id)
     {
         $satuan = DB::selectOne("
@@ -66,8 +79,6 @@ class SatuanController extends Controller
         ]);
     }
 
-
-    // memperbarui data satuan
     public function update(Request $request, int $id)
     {
         $data = $request->validate([
@@ -75,55 +86,50 @@ class SatuanController extends Controller
             'status' => 'required|in:0,1'
         ]);
 
-        // memastikan satuan masih tersedia
         $satuan = DB::selectOne("
-            SELECT `Nomor Satuan`
-            FROM v_satuan
-            WHERE `Nomor Satuan` = ?
+            SELECT idsatuan
+            FROM satuan
+            WHERE idsatuan = ?
         ", [$id]);
 
         if (!$satuan) {
             abort(404, 'Satuan tidak ditemukan.');
         }
 
-        // memperbarui satuan melalui stored procedure
-        DB::statement(
-            'CALL sp_update_satuan(?, ?, ?)',
-            [
-                $id,
-                $data['nama_satuan'],
-                $data['status']
-            ]
-        );
+        DB::update("
+            UPDATE satuan
+            SET nama_satuan = ?,
+                status = ?
+            WHERE idsatuan = ?
+        ", [
+            $data['nama_satuan'],
+            $data['status'],
+            $id
+        ]);
 
         return redirect()
             ->route('admin.satuan.index')
             ->with('success', 'Data satuan berhasil diperbarui.');
     }
 
-
-    // menghapus satuan
     public function destroy(int $id)
     {
-        // memastikan satuan tersedia
         $satuan = DB::selectOne("
-            SELECT `Nomor Satuan`
-            FROM v_satuan
-            WHERE `Nomor Satuan` = ?
+            SELECT idsatuan
+            FROM satuan
+            WHERE idsatuan = ?
         ", [$id]);
 
         if (!$satuan) {
             abort(404, 'Satuan tidak ditemukan.');
         }
 
-        // memeriksa apakah satuan digunakan oleh barang
         $barang = DB::selectOne("
             SELECT COUNT(*) AS total
             FROM barang
             WHERE idsatuan = ?
         ", [$id]);
 
-        // satuan yang digunakan barang tidak boleh dihapus
         if ($barang->total > 0) {
             return redirect()
                 ->route('admin.satuan.index')
@@ -133,11 +139,31 @@ class SatuanController extends Controller
                 );
         }
 
-        // menghapus satuan melalui stored procedure
-        DB::statement(
-            'CALL sp_hapus_satuan(?)',
-            [$id]
-        );
+        try {
+            $deleted = DB::delete("
+                DELETE FROM satuan
+                WHERE idsatuan = ?
+            ", [$id]);
+
+            if ($deleted === 0) {
+                return redirect()
+                    ->route('admin.satuan.index')
+                    ->with('error', 'Satuan tidak ditemukan.');
+            }
+
+        } catch (QueryException $e) {
+
+            if ((string) $e->getCode() === '23000') {
+                return redirect()
+                    ->route('admin.satuan.index')
+                    ->with(
+                        'error',
+                        'Satuan tidak dapat dihapus karena masih digunakan oleh data lain.'
+                    );
+            }
+
+            throw $e;
+        }
 
         return redirect()
             ->route('admin.satuan.index')

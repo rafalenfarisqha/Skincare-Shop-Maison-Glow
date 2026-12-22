@@ -10,7 +10,6 @@ use Illuminate\Database\QueryException;
 
 class UserController extends Controller
 {
-    // menampilkan daftar user
     public function index()
     {
         $user = DB::select("
@@ -24,7 +23,6 @@ class UserController extends Controller
         ]);
     }
 
-    // menampilkan form tambah user
     public function create()
     {
         $role = DB::select("
@@ -39,34 +37,34 @@ class UserController extends Controller
         ]);
     }
 
-    // menyimpan user baru
     public function store(Request $request)
     {
         $data = $request->validate([
             'username' => 'required|string|max:45|unique:user,username',
             'password' => 'required|string|min:8|max:100',
-            'idrole' => 'required|integer|in:1,2,5'
+            'idrole' => 'required|integer|in:1,2,5|exists:role,idrole'
         ]);
 
-        // hash password sebelum disimpan
         $password = Hash::make($data['password']);
 
-        // menambahkan user melalui stored procedure
-        DB::statement(
-            'CALL sp_tambah_user(?, ?, ?)',
-            [
-                $data['username'],
-                $password,
-                $data['idrole']
-            ]
-        );
+        DB::insert("
+            INSERT INTO `user` (
+                username,
+                password,
+                idrole
+            )
+            VALUES (?, ?, ?)
+        ", [
+            $data['username'],
+            $password,
+            $data['idrole']
+        ]);
 
         return redirect()
             ->route('admin.user.index')
             ->with('success', 'User berhasil ditambahkan.');
     }
 
-    // menampilkan form edit user
     public function edit(int $id)
     {
         $user = DB::selectOne("
@@ -92,42 +90,39 @@ class UserController extends Controller
         ]);
     }
 
-    // memperbarui data user
     public function update(Request $request, int $id)
     {
         $data = $request->validate([
             'username' => 'required|string|max:45',
-            'idrole' => 'required|integer|in:1,2,5',
+            'idrole' => 'required|integer|in:1,2,5|exists:role,idrole',
             'password' => 'nullable|string|min:8|max:100|confirmed'
         ]);
 
-        // memastikan user tersedia
         $user = DB::selectOne("
-            SELECT *
-            FROM v_user
-            WHERE `Nomor User` = ?
+            SELECT iduser, username, idrole
+            FROM `user`
+            WHERE iduser = ?
         ", [$id]);
 
         if (!$user) {
             abort(404, 'User tidak ditemukan.');
         }
 
-        // mencegah admin mengubah role akun sendiri
         if (
             $id === (int) session('iduser') &&
-            (int) $data['idrole'] !== (int) $user->{'Nomor Role'}
+            (int) $data['idrole'] !== (int) $user->idrole
         ) {
             throw ValidationException::withMessages([
-                'idrole' => 'Role akun yang sedang digunakan tidak dapat diubah.'
+                'idrole' =>
+                    'Role akun yang sedang digunakan tidak dapat diubah.'
             ]);
         }
 
-        // memeriksa username yang digunakan user lain
         $username = DB::selectOne("
-            SELECT `Nomor User`
-            FROM v_user
-            WHERE `Username` = ?
-              AND `Nomor User` <> ?
+            SELECT iduser
+            FROM `user`
+            WHERE username = ?
+              AND iduser <> ?
         ", [$data['username'], $id]);
 
         if ($username) {
@@ -136,25 +131,37 @@ class UserController extends Controller
             ]);
         }
 
-        // password null jika tidak diganti
-        $password = null;
-
         if ($request->filled('password')) {
-            $password = Hash::make($data['password']);
-        }
 
-        // memperbarui user melalui stored procedure
-        DB::statement(
-            'CALL sp_update_user(?, ?, ?, ?)',
-            [
-                $id,
+            $password = Hash::make($data['password']);
+
+            DB::update("
+                UPDATE `user`
+                SET username = ?,
+                    password = ?,
+                    idrole = ?
+                WHERE iduser = ?
+            ", [
                 $data['username'],
                 $password,
-                $data['idrole']
-            ]
-        );
+                $data['idrole'],
+                $id
+            ]);
 
-        // memperbarui session jika username sendiri diubah
+        } else {
+
+            DB::update("
+                UPDATE `user`
+                SET username = ?,
+                    idrole = ?
+                WHERE iduser = ?
+            ", [
+                $data['username'],
+                $data['idrole'],
+                $id
+            ]);
+        }
+
         if ($id === (int) session('iduser')) {
             session([
                 'username' => $data['username']
@@ -166,21 +173,18 @@ class UserController extends Controller
             ->with('success', 'Data user berhasil diperbarui.');
     }
 
-    // menghapus user
     public function destroy(int $id)
     {
-        // memastikan user tersedia
         $user = DB::selectOne("
-            SELECT `Nomor User`
-            FROM v_user
-            WHERE `Nomor User` = ?
+            SELECT iduser
+            FROM `user`
+            WHERE iduser = ?
         ", [$id]);
 
         if (!$user) {
             abort(404, 'User tidak ditemukan.');
         }
 
-        // mencegah penghapusan akun sendiri
         if ($id === (int) session('iduser')) {
             return redirect()
                 ->route('admin.user.index')
@@ -190,20 +194,14 @@ class UserController extends Controller
                 );
         }
 
-        // memeriksa riwayat transaksi user
         $riwayat = DB::selectOne("
             SELECT
-                (
-                    (SELECT COUNT(*) FROM pengadaan WHERE iduser = ?)
-                    +
-                    (SELECT COUNT(*) FROM penerimaan WHERE iduser = ?)
-                    +
-                    (SELECT COUNT(*) FROM penjualan WHERE iduser = ?)
-                    +
-                    (SELECT COUNT(*) FROM retur WHERE iduser = ?)
-                    +
-                    (SELECT COUNT(*) FROM margin_penjualan WHERE iduser = ?)
-                ) AS total
+                (SELECT COUNT(*) FROM pengadaan WHERE iduser = ?) +
+                (SELECT COUNT(*) FROM penerimaan WHERE iduser = ?) +
+                (SELECT COUNT(*) FROM penjualan WHERE iduser = ?) +
+                (SELECT COUNT(*) FROM retur WHERE iduser = ?) +
+                (SELECT COUNT(*) FROM margin_penjualan WHERE iduser = ?)
+                AS total
         ", [$id, $id, $id, $id, $id]);
 
         if ($riwayat->total > 0) {
@@ -216,30 +214,33 @@ class UserController extends Controller
         }
 
         try {
-            // menghapus user melalui stored procedure
-            DB::statement(
-                'CALL sp_hapus_user(?)',
-                [$id]
-            );
+            $deleted = DB::delete("
+                DELETE FROM `user`
+                WHERE iduser = ?
+            ", [$id]);
 
-            return redirect()
-                ->route('admin.user.index')
-                ->with('success', 'User berhasil dihapus.');
+            if ($deleted === 0) {
+                return redirect()
+                    ->route('admin.user.index')
+                    ->with('error', 'User tidak ditemukan.');
+            }
 
         } catch (QueryException $e) {
-            // menangani penolakan dari stored procedure
-            if (
-                str_contains($e->getMessage(), 'USER_DIGUNAKAN')
-            ) {
+
+            if ((string) $e->getCode() === '23000') {
                 return redirect()
                     ->route('admin.user.index')
                     ->with(
                         'error',
-                        'User tidak dapat dihapus karena memiliki riwayat transaksi.'
+                        'User tidak dapat dihapus karena masih digunakan oleh data lain.'
                     );
             }
 
             throw $e;
         }
+
+        return redirect()
+            ->route('admin.user.index')
+            ->with('success', 'User berhasil dihapus.');
     }
 }

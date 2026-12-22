@@ -46,6 +46,7 @@
     .barang-page .aksi-wrapper {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 8px;
         white-space: nowrap;
     }
@@ -70,6 +71,11 @@
     .barang-page .status-nonaktif {
         background: #e9ecef;
         color: #495057;
+    }
+
+    .barang-page .filter-status {
+        min-width: 175px;
+        border-radius: 6px;
     }
 </style>
 
@@ -99,9 +105,49 @@
     <div class="card barang-card">
 
         <div class="card-header">
-            <h5 class="fw-semibold mb-0">
-                Daftar Produk
-            </h5>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+
+                <div>
+                    <h5 class="fw-semibold mb-1">
+                        Daftar Produk
+                    </h5>
+                </div>
+
+                <!-- FILTER STATUS -->
+                <form method="GET"
+                      action="{{ route('admin.barang.index') }}"
+                      class="d-flex align-items-center gap-2">
+
+                    <label for="status"
+                           class="form-label mb-0 text-nowrap">
+                        Status:
+                    </label>
+
+                    <select name="status"
+                            id="status"
+                            class="form-select form-select-sm filter-status"
+                            onchange="this.form.submit()">
+
+                        <option value="semua"
+                            {{ ($status ?? 'semua') === 'semua' ? 'selected' : '' }}>
+                            Semua Barang
+                        </option>
+
+                        <option value="1"
+                            {{ ($status ?? 'semua') === '1' ? 'selected' : '' }}>
+                            Aktif
+                        </option>
+
+                        <option value="0"
+                            {{ ($status ?? 'semua') === '0' ? 'selected' : '' }}>
+                            Tidak Aktif
+                        </option>
+
+                    </select>
+
+                </form>
+
+            </div>
         </div>
 
         <div class="card-body">
@@ -146,16 +192,20 @@
 
                                 <td class="harga">
                                     @if ($item->{'Harga Beli'} !== null)
+
                                         Rp {{ number_format(
                                             $item->{'Harga Beli'},
                                             0,
                                             ',',
                                             '.'
                                         ) }}
+
                                     @else
+
                                         <span class="text-muted fw-normal">
                                             Belum tersedia
                                         </span>
+
                                     @endif
                                 </td>
 
@@ -179,7 +229,7 @@
 
                                 <td>
 
-                                    <div class="aksi-wrapper justify-content-center">
+                                    <div class="aksi-wrapper">
 
                                         <a href="{{ route('admin.barang.edit', $item->{'Nomor Barang'}) }}"
                                            class="btn btn-warning btn-sm">
@@ -212,7 +262,8 @@
                             <tr>
                                 <td colspan="7"
                                     class="text-center text-muted py-4">
-                                    Belum ada data barang.
+                                    Tidak ada data barang
+                                    untuk filter yang dipilih.
                                 </td>
                             </tr>
 

@@ -4,32 +4,52 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\QueryException;
 
 class VendorController extends Controller
 {
-    // menampilkan daftar vendor
-    public function index()
+    public function index(Request $request)
     {
-        $vendor = DB::select("
-            SELECT *
-            FROM v_vendor
-            ORDER BY `Nomor Vendor` ASC
-        ");
+        $status = $request->query('status', 'semua');
+
+        if (!in_array($status, ['semua', '1', '0'], true)) {
+            $status = 'semua';
+        }
+
+        if ($status === 'semua') {
+
+            $vendor = DB::select("
+                SELECT *
+                FROM v_vendor
+                ORDER BY `Nomor Vendor` ASC
+            ");
+
+        } else {
+
+            $statusLabel = $status === '1'
+                ? 'Aktif'
+                : 'Tidak Aktif';
+
+            $vendor = DB::select("
+                SELECT *
+                FROM v_vendor
+                WHERE `Status Vendor` = ?
+                ORDER BY `Nomor Vendor` ASC
+            ", [$statusLabel]);
+
+        }
 
         return view('admin.vendor.index', [
-            'vendor' => $vendor
+            'vendor' => $vendor,
+            'status' => $status
         ]);
     }
 
-
-    // menampilkan form tambah vendor
     public function create()
     {
         return view('admin.vendor.create');
     }
 
-
-    // menyimpan vendor baru
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -37,22 +57,23 @@ class VendorController extends Controller
             'badan_hukum' => 'required|in:P,C'
         ]);
 
-        // menambahkan vendor melalui stored procedure
-        DB::statement(
-            'CALL sp_tambah_vendor(?, ?)',
-            [
-                $data['nama_vendor'],
-                $data['badan_hukum']
-            ]
-        );
+        DB::insert("
+            INSERT INTO vendor (
+                nama_vendor,
+                badan_hukum,
+                status
+            )
+            VALUES (?, ?, '1')
+        ", [
+            $data['nama_vendor'],
+            $data['badan_hukum']
+        ]);
 
         return redirect()
             ->route('admin.vendor.index')
             ->with('success', 'Vendor berhasil ditambahkan.');
     }
 
-
-    // menampilkan form edit vendor
     public function edit(int $id)
     {
         $vendor = DB::selectOne("
@@ -70,8 +91,6 @@ class VendorController extends Controller
         ]);
     }
 
-
-    // memperbarui data vendor
     public function update(Request $request, int $id)
     {
         $data = $request->validate([
@@ -80,56 +99,52 @@ class VendorController extends Controller
             'status' => 'required|in:0,1'
         ]);
 
-        // memastikan vendor masih tersedia
         $vendor = DB::selectOne("
-            SELECT `Nomor Vendor`
-            FROM v_vendor
-            WHERE `Nomor Vendor` = ?
+            SELECT idvendor
+            FROM vendor
+            WHERE idvendor = ?
         ", [$id]);
 
         if (!$vendor) {
             abort(404, 'Vendor tidak ditemukan.');
         }
 
-        // memperbarui vendor melalui stored procedure
-        DB::statement(
-            'CALL sp_update_vendor(?, ?, ?, ?)',
-            [
-                $id,
-                $data['nama_vendor'],
-                $data['badan_hukum'],
-                $data['status']
-            ]
-        );
+        DB::update("
+            UPDATE vendor
+            SET nama_vendor = ?,
+                badan_hukum = ?,
+                status = ?
+            WHERE idvendor = ?
+        ", [
+            $data['nama_vendor'],
+            $data['badan_hukum'],
+            $data['status'],
+            $id
+        ]);
 
         return redirect()
             ->route('admin.vendor.index')
             ->with('success', 'Data vendor berhasil diperbarui.');
     }
 
-
-    // menghapus vendor
     public function destroy(int $id)
     {
-        // memastikan vendor tersedia
         $vendor = DB::selectOne("
-            SELECT `Nomor Vendor`
-            FROM v_vendor
-            WHERE `Nomor Vendor` = ?
+            SELECT idvendor
+            FROM vendor
+            WHERE idvendor = ?
         ", [$id]);
 
         if (!$vendor) {
             abort(404, 'Vendor tidak ditemukan.');
         }
 
-        // memeriksa apakah vendor memiliki riwayat pengadaan
         $pengadaan = DB::selectOne("
             SELECT COUNT(*) AS total
             FROM pengadaan
             WHERE idvendor = ?
         ", [$id]);
 
-        // vendor yang memiliki riwayat pengadaan tidak boleh dihapus
         if ($pengadaan->total > 0) {
             return redirect()
                 ->route('admin.vendor.index')
@@ -139,11 +154,31 @@ class VendorController extends Controller
                 );
         }
 
-        // menghapus vendor melalui stored procedure
-        DB::statement(
-            'CALL sp_hapus_vendor(?)',
-            [$id]
-        );
+        try {
+            $deleted = DB::delete("
+                DELETE FROM vendor
+                WHERE idvendor = ?
+            ", [$id]);
+
+            if ($deleted === 0) {
+                return redirect()
+                    ->route('admin.vendor.index')
+                    ->with('error', 'Vendor tidak ditemukan.');
+            }
+
+        } catch (QueryException $e) {
+
+            if ((string) $e->getCode() === '23000') {
+                return redirect()
+                    ->route('admin.vendor.index')
+                    ->with(
+                        'error',
+                        'Vendor tidak dapat dihapus karena masih digunakan oleh data lain.'
+                    );
+            }
+
+            throw $e;
+        }
 
         return redirect()
             ->route('admin.vendor.index')

@@ -5,119 +5,89 @@
 @section('content')
 
 <style>
-    .pengadaan-page .pengadaan-card {
-        border: none;
-        border-radius: 8px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    .pengadaan-page .card {
+        border: 0;
+        border-radius: 10px;
+        box-shadow: 0 2px 9px rgba(0,0,0,.06);
     }
 
-    .pengadaan-page .pengadaan-card .card-header {
-        background: #ffffff;
+    .pengadaan-page .card-header {
+        background: #fff;
+        border-bottom: 1px solid #e9ecef;
         padding: 18px 20px;
-        border-bottom: 1px solid #dee2e6;
     }
 
-    .pengadaan-page .pengadaan-card .card-body {
+    .pengadaan-page .card-body {
         padding: 20px;
     }
 
     .pengadaan-page .table {
-        font-size: 14px;
-        color: #212529;
+        font-size: 13px;
         vertical-align: middle;
     }
 
-    .pengadaan-page .table thead th {
+    .pengadaan-page .table th {
         background: #f8f9fa;
-        color: #212529;
-        font-weight: 700;
-        padding: 12px 10px;
         white-space: nowrap;
+        font-weight: 600;
+        padding: 13px 12px;
     }
 
-    .pengadaan-page .table tbody td {
-        padding: 12px 10px;
-        color: #212529;
+    .pengadaan-page .table td {
+        padding: 15px 12px;
     }
 
-    .pengadaan-page .nilai-item {
+    .pengadaan-page .nilai {
+        min-width: 175px;
+    }
+
+    .pengadaan-page .nilai-line {
         display: flex;
         justify-content: space-between;
-        gap: 12px;
+        gap: 16px;
         margin-bottom: 5px;
-        font-size: 13px;
     }
 
-    .pengadaan-page .nilai-item span {
-        color: #212529;
-    }
-
-    .pengadaan-page .nilai-item.total {
-        border-top: 1px solid #dee2e6;
-        padding-top: 7px;
-        margin-top: 7px;
+    .pengadaan-page .nilai-line.total {
+        border-top: 1px solid #ddd;
+        margin-top: 8px;
+        padding-top: 8px;
         font-weight: 700;
     }
 
-    .pengadaan-page .nilai-item.total span {
-        font-weight: 700;
-        color: #212529;
+    .pengadaan-page .progress {
+        height: 7px;
     }
 
-    .pengadaan-page .rincian-nilai {
-        min-width: 185px;
+    .pengadaan-page .progres {
+        min-width: 170px;
     }
 
-    .pengadaan-page .aksi-wrapper {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        white-space: nowrap;
-    }
-
-    .pengadaan-page .aksi-wrapper .btn {
-        font-size: 14px;
-        padding: 6px 12px;
-        font-weight: 400;
-    }
-
-    .pengadaan-page .table th:last-child,
-    .pengadaan-page .table td:last-child {
-        min-width: 150px;
-    }
-
-    .pengadaan-page .vendor-name {
-        min-width: 160px;
-    }
-
-    .pengadaan-page .badge-status {
-        display: inline-block;
-        padding: 6px 12px;
-        border-radius: 20px;
-        font-size: 12px;
+    .pengadaan-page .badge {
+        font-size: 11px;
         font-weight: 600;
+        padding: 7px 9px;
     }
 
-    .pengadaan-page .status-aktif {
-        background: #d1e7dd;
-        color: #146c43;
+    .pengadaan-page .aksi {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        min-width: 175px;
     }
 
-    .pengadaan-page .status-nonaktif {
-        background: #e9ecef;
-        color: #495057;
+    .pengadaan-page .aksi .btn {
+        font-size: 12px;
     }
 </style>
 
 <div class="container-fluid pengadaan-page">
 
-    {{-- JUDUL HALAMAN --}}
-    <div class="d-flex justify-content-between align-items-center mb-4 gap-3 flex-wrap">
-
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>
             <h3 class="fw-bold mb-2">Data Pengadaan</h3>
             <p class="text-muted mb-0">
-                Pengelolaan transaksi pengadaan barang Maison Glow
+                Kelola transaksi dan pantau progres penerimaan barang Maison Glow
             </p>
         </div>
 
@@ -125,11 +95,11 @@
            class="btn btn-primary">
             + Tambah Pengadaan
         </a>
-
     </div>
 
-    {{-- TABEL PENGADAAN --}}
-    <div class="card pengadaan-card">
+    @include('layouts.partials.alerts')
+
+    <div class="card">
 
         <div class="card-header">
             <h5 class="fw-semibold mb-0">
@@ -138,68 +108,73 @@
         </div>
 
         <div class="card-body">
-
             <div class="table-responsive">
 
                 <table class="table table-bordered align-middle mb-0">
 
                     <thead>
                         <tr>
-                            <th class="text-center">ID Pengadaan</th>
-                            <th>Tanggal</th>
-                            <th>Vendor</th>
-                            <th>Petugas</th>
+                            <th>Pengadaan</th>
+                            <th>Vendor &amp; Petugas</th>
                             <th>Rincian Nilai</th>
                             <th class="text-center">Status</th>
+                            <th>Progres Penerimaan</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
 
                     <tbody>
-
                         @forelse ($pengadaan as $item)
 
+                            @php
+                                $pesan = (int) $item->total_pesan;
+                                $diterima = (int) $item->total_diterima;
+                                $sisa = (int) $item->total_sisa;
+
+                                $persentase = $pesan > 0
+                                    ? min(100, round($diterima * 100 / $pesan, 1))
+                                    : 0;
+                            @endphp
+
                             <tr>
-
-                                {{-- ID PENGADAAN --}}
-                                <td class="text-center">
-                                    {{ $item->idpengadaan }}
-                                </td>
-
-                                {{-- TANGGAL --}}
-                                <td class="text-nowrap">
-                                    {{ \Carbon\Carbon::parse($item->timestamp)->format('d/m/Y H:i') }}
-                                </td>
-
-                                {{-- VENDOR --}}
-                                <td class="vendor-name">
-                                    <strong>{{ $item->nama_vendor }}</strong>
-                                </td>
-
-                                {{-- PETUGAS --}}
                                 <td>
-                                    {{ $item->username }}
+                                    <div class="fw-bold">
+                                        #{{ $item->idpengadaan }}
+                                    </div>
+
+                                    <small class="text-muted text-nowrap">
+                                        {{ \Carbon\Carbon::parse($item->timestamp)->format('d/m/Y H:i') }}
+                                    </small>
                                 </td>
 
-                                {{-- RINCIAN NILAI --}}
                                 <td>
-                                    <div class="rincian-nilai">
+                                    <div class="fw-semibold">
+                                        {{ $item->nama_vendor }}
+                                    </div>
 
-                                        <div class="nilai-item">
+                                    <small class="text-muted">
+                                        Petugas: {{ $item->username }}
+                                    </small>
+                                </td>
+
+                                <td>
+                                    <div class="nilai">
+
+                                        <div class="nilai-line">
                                             <span>Subtotal</span>
                                             <span>
                                                 Rp {{ number_format($item->subtotal_nilai, 0, ',', '.') }}
                                             </span>
                                         </div>
 
-                                        <div class="nilai-item">
+                                        <div class="nilai-line">
                                             <span>PPN</span>
                                             <span>
                                                 Rp {{ number_format($item->ppn, 0, ',', '.') }}
                                             </span>
                                         </div>
 
-                                        <div class="nilai-item total">
+                                        <div class="nilai-line total">
                                             <span>Total</span>
                                             <span>
                                                 Rp {{ number_format($item->total_nilai, 0, ',', '.') }}
@@ -209,68 +184,131 @@
                                     </div>
                                 </td>
 
-                                {{-- STATUS PENGADAAN --}}
                                 <td class="text-center">
                                     @if ($item->status_label === 'Aktif')
-                                        <span class="badge-status status-aktif">
+                                        <span class="badge bg-success-subtle text-success-emphasis">
                                             Aktif
                                         </span>
                                     @else
-                                        <span class="badge-status status-nonaktif">
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis">
                                             {{ $item->status_label }}
                                         </span>
                                     @endif
                                 </td>
 
-                                {{-- AKSI --}}
                                 <td>
+                                    <div class="progres">
 
-                                    <div class="aksi-wrapper">
+                                        @if ($item->progres === 'Selesai')
+                                            <span class="badge bg-success">
+                                                Selesai
+                                            </span>
+                                        @elseif ($item->progres === 'Diterima Sebagian')
+                                            <span class="badge bg-warning text-dark">
+                                                Diterima Sebagian
+                                            </span>
+                                        @else
+                                            <span class="badge bg-secondary">
+                                                Belum Diterima
+                                            </span>
+                                        @endif
 
-                                        <a href="{{ route('admin.pengadaan.edit', $item->idpengadaan) }}"
-                                           class="btn btn-warning btn-sm">
-                                            Edit
+                                        <div class="d-flex justify-content-between text-muted small mt-2 mb-1">
+                                            <span>
+                                                {{ number_format($diterima, 0, ',', '.') }}
+                                                /
+                                                {{ number_format($pesan, 0, ',', '.') }}
+                                                diterima
+                                            </span>
+                                            <span>{{ $persentase }}%</span>
+                                        </div>
+
+                                        <div class="progress mb-2"
+                                             role="progressbar"
+                                             aria-valuenow="{{ $persentase }}"
+                                             aria-valuemin="0"
+                                             aria-valuemax="100">
+
+                                            <div class="progress-bar bg-success"
+                                                 style="width: {{ $persentase }}%">
+                                            </div>
+                                        </div>
+
+                                        <small class="fw-semibold">
+                                            Sisa:
+                                            {{ number_format($sisa, 0, ',', '.') }}
+                                            unit
+                                        </small>
+
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <div class="aksi">
+
+                                        <a href="{{ route('admin.pengadaan.show', $item->idpengadaan) }}"
+                                           class="btn btn-outline-primary btn-sm">
+                                            Detail
                                         </a>
 
-                                        <form action="{{ route('admin.pengadaan.destroy', $item->idpengadaan) }}"
-                                              method="POST"
-                                              class="m-0"
-                                              onsubmit="return confirm('Yakin ingin menghapus pengadaan ini?')">
+                                        @if ($diterima === 0)
 
-                                            @csrf
-                                            @method('DELETE')
+                                            <a href="{{ route('admin.pengadaan.edit', $item->idpengadaan) }}"
+                                               class="btn btn-warning btn-sm">
+                                                Edit
+                                            </a>
 
-                                            <button type="submit"
-                                                    class="btn btn-danger btn-sm">
+                                            <form action="{{ route('admin.pengadaan.destroy', $item->idpengadaan) }}"
+                                                  method="POST"
+                                                  class="m-0"
+                                                  onsubmit="return confirm('Yakin ingin menghapus pengadaan ini?')">
+
+                                                @csrf
+                                                @method('DELETE')
+
+                                                <button type="submit"
+                                                        class="btn btn-danger btn-sm">
+                                                    Hapus
+                                                </button>
+
+                                            </form>
+
+                                        @else
+
+                                            <button type="button"
+                                                    class="btn btn-warning btn-sm"
+                                                    disabled
+                                                    title="Sudah ada penerimaan">
+                                                Edit
+                                            </button>
+
+                                            <button type="button"
+                                                    class="btn btn-danger btn-sm"
+                                                    disabled
+                                                    title="Sudah ada penerimaan">
                                                 Hapus
                                             </button>
 
-                                        </form>
+                                        @endif
 
                                     </div>
-
                                 </td>
-
                             </tr>
 
                         @empty
-
                             <tr>
-                                <td colspan="7" class="text-center text-muted py-4">
+                                <td colspan="6"
+                                    class="text-center text-muted py-4">
                                     Belum ada data pengadaan.
                                 </td>
                             </tr>
-
                         @endforelse
-
                     </tbody>
 
                 </table>
 
             </div>
-
         </div>
-
     </div>
 
 </div>
